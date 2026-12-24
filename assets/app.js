@@ -436,9 +436,9 @@ function renderHome() {
         <div class="mobile-track-strip mobile-only">${mobileStrip}</div>
 
         <section class="hero">
-          <div class="hero-badge">${icon('sparkles', 14)} 5 Separate Reference Repositories · One Clean Hub</div>
+          <div class="hero-badge">${icon('sparkles', 14)} 5 Complete Study Tracks · One Clean Hub</div>
           <h1>Master Java, SQL, Hibernate, Enterprise &amp; <span class="hero-gradient">Generative AI.</span></h1>
-          <p>Every topic from all 5 reference repositories organized separately with syntax-highlighted code, live diagrams, interactive interview Q&amp;As, and reading progress.</p>
+          <p>Every topic across all 5 study tracks organized separately with syntax-highlighted code, live diagrams, interactive interview Q&amp;As, and reading progress.</p>
           <div class="hero-actions">
             <a href="#/track/core-java" class="btn-primary">Start Core Java ${icon('arrow-right', 16)}</a>
             <a href="#/track/generative-ai" class="btn-secondary">${icon('sparkles', 16)} Explore Gen AI</a>
@@ -469,9 +469,7 @@ function renderHome() {
         <section class="guides-grid">${filteredGuides.map(renderGuideCard).join('')}</section>
 
         <footer class="home-footer">
-          <span>Built from <strong>arvind-codegnan</strong> reference repositories:
-            ${tracks.map(t => `<a href="${t.repoUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.shortTitle)}</a>`).join(' · ')}
-          </span>
+          <span>Java &amp; AI Reference Hub · Java 21 · MySQL 9.7 LTS · Hibernate 6.6 · Jakarta EE 10 · Spring AI</span>
           <span>Tip: Press <kbd class="kbd">Ctrl K</kbd> anywhere for instant search across all 5 tracks</span>
         </footer>
       </div>
@@ -539,9 +537,6 @@ function renderTrackPage(trackId) {
             <div class="track-hero-actions">
               <a href="#/guide/${track.firstGuideId}/${track.firstSlug}" class="track-btn-accent">
                 Start Reading ${icon('arrow-right', 16)}
-              </a>
-              <a href="${track.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="height:42px">
-                ${icon('external-link', 15)} Source Repo
               </a>
             </div>
           </div>
@@ -768,9 +763,6 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
                 ${icon(topicStar ? 'bookmark-filled' : 'bookmark', 15)}
                 <span>${topicStar ? 'Bookmarked' : 'Bookmark'}</span>
               </button>
-              <a href="${guide.githubUrl}" target="_blank" rel="noopener noreferrer" class="action-btn">
-                ${icon('external-link', 14)} <span>Source</span>
-              </a>
             </div>
           </header>
 

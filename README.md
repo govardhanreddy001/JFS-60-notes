@@ -1,6 +1,6 @@
 # Java & AI Reference Hub
 
-A fast, clean, offline-ready multi-track study website built from all **5** `arvind-codegnan` reference repositories—with every track separated into its own dedicated hub and every topic on its own route.
+A fast, clean, offline-ready multi-track study website covering **5 complete learning tracks**—with every track separated into its own dedicated hub and every topic on its own route.
 
 ## 5 Separate Tracks · 18 Guides · 626 Topics · 889 Interview Q&As
 

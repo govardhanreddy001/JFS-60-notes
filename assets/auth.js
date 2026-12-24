@@ -2,7 +2,7 @@
 // Left: clean studio 3D artwork showcase | Right: focused Sign In / Create Account form.
 // Uses salted Web Crypto SHA-256 hashing + localStorage registry (swap here for Supabase/Firebase/Clerk later).
 
-import { icon, brandLogo } from './icons.js';
+import { icon, brandLogo } from './icons.js?v=20261224a';
 
 const USERS_KEY = 'cjh_auth_users_v1';
 const SESSION_KEY = 'cjh_auth_session_v1';

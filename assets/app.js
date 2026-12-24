@@ -1,6 +1,6 @@
-import { icon, brandLogo } from './icons.js';
-import { highlightCode, formatLangLabel } from './highlighter.js';
-import { getCurrentUser, showAuthGate, signOut, renderMemberMenuHTML } from './auth.js';
+import { icon, brandLogo } from './icons.js?v=20261224a';
+import { highlightCode, formatLangLabel } from './highlighter.js?v=20261224a';
+import { getCurrentUser, showAuthGate, signOut, renderMemberMenuHTML } from './auth.js?v=20261224a';
 
 // ============================================================================
 // State & Persistence
@@ -1363,6 +1363,8 @@ async function init() {
       showAuthGate(onAuthenticated);
     }
   } catch (err) {
+    document.documentElement.classList.remove('auth-prelock');
+    document.body.classList.remove('auth-locked');
     document.getElementById('app').innerHTML = `
       <div class="subpage-container">
         <div class="empty-state">

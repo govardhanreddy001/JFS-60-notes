@@ -129,8 +129,11 @@ export function showAuthGate(onSuccess) {
         </div>
 
         <div class="auth-visual-copy">
-          <h2>Master Java Full-Stack, SQL &amp; <span class="auth-amber">Generative AI</span></h2>
-          <p>All 7 study tracks, classroom notes, 282 clean code apps, diagrams, and 889 interview Q&amp;As in one calm workspace.</p>
+          <blockquote class="auth-quote">
+            <span class="auth-quote-mark" aria-hidden="true">“</span>
+            <p>First, solve the problem. Then, write the code.</p>
+            <cite>— John Johnson</cite>
+          </blockquote>
           <div class="auth-visual-stats">
             <span><strong>7</strong> Tracks</span>
             <span><strong>731</strong> Topics</span>

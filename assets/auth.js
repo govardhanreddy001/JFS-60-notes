@@ -1,8 +1,7 @@
-// Member Authentication Module — Isolated so a real backend (Supabase / Firebase / Clerk) can drop in later.
-// Uses salted Web Crypto SHA-256 hashing + localStorage user registry + session persistence.
+// Member Authentication Module — Clean, calm, distraction-free Sign In / Sign Up gate.
+// Uses salted Web Crypto SHA-256 hashing + localStorage registry (swap here for Supabase/Firebase/Clerk later).
 
 import { icon } from './icons.js';
-import { mountAuth3D } from './auth-3d.js';
 
 const USERS_KEY = 'cjh_auth_users_v1';
 const SESSION_KEY = 'cjh_auth_session_v1';
@@ -36,7 +35,6 @@ async function hashPassword(password, salt) {
     const hash = await crypto.subtle.digest('SHA-256', enc);
     return bytesToHex(hash);
   }
-  // Safe fallback for non-HTTPS local file edge cases
   let h = 5381;
   const s = `${salt}::${password}`;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
@@ -88,10 +86,10 @@ function evaluateStrength(pw) {
   if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
   if (/\d/.test(pw)) score++;
   if (/[^A-Za-z0-9]/.test(pw)) score++;
-  if (score <= 1) return { pct: 24, label: 'Weak', color: '#EF4444' };
-  if (score <= 2) return { pct: 48, label: 'Fair', color: '#F59E0B' };
-  if (score <= 3) return { pct: 74, label: 'Good', color: '#14B8A6' };
-  return { pct: 100, label: 'Strong', color: '#10B981' };
+  if (score <= 1) return { pct: 25, label: 'Weak', color: '#DC2626' };
+  if (score <= 2) return { pct: 50, label: 'Fair', color: '#D97706' };
+  if (score <= 3) return { pct: 75, label: 'Good', color: '#0D9488' };
+  return { pct: 100, label: 'Strong', color: '#059669' };
 }
 
 function esc(s) {
@@ -99,13 +97,11 @@ function esc(s) {
 }
 
 export function showAuthGate(onSuccess) {
-  // Remove any existing gate
   document.getElementById('auth-gate')?.remove();
   document.documentElement.classList.remove('auth-prelock');
   document.body.classList.add('auth-locked');
 
-  let mode = 'signin'; // 'signin' | 'signup'
-  let cleanup3D = null;
+  let mode = 'signin';
 
   const gate = document.createElement('div');
   gate.id = 'auth-gate';
@@ -115,53 +111,72 @@ export function showAuthGate(onSuccess) {
   gate.setAttribute('aria-label', 'Member sign in');
 
   gate.innerHTML = `
-    <div class="auth-bg-glow auth-glow-1"></div>
-    <div class="auth-bg-glow auth-glow-2"></div>
-    <div class="auth-bg-grid"></div>
-
     <div class="auth-shell">
-      <!-- Left Interactive 3D Showcase -->
-      <section class="auth-showcase" aria-hidden="true">
-        <div class="auth-showcase-brand">
-          <span class="auth-brand-mark">${icon('coffee', 20)}</span>
+      <!-- Left: Calm Editorial Overview -->
+      <aside class="auth-side" aria-hidden="true">
+        <div class="auth-brand">
+          <span class="auth-brand-mark">${icon('coffee', 19)}</span>
           <div>
             <strong>Java &amp; AI Hub</strong>
-            <span>Members-Only Study Portal</span>
+            <span>Members Study Portal</span>
           </div>
         </div>
 
-        <canvas id="auth-3d-canvas" class="auth-3d-canvas"></canvas>
-
-        <div class="auth-showcase-copy">
-          <div class="auth-live-pill"><span class="auth-pulse-dot"></span> Interactive 3D Study Workspace</div>
-          <h2>Learn Java, SQL, Hibernate &amp; <span class="auth-grad-text">Generative AI</span></h2>
-          <p>Sign in to unlock all 7 separate tracks, classroom notes, 282 clean code apps, diagrams, and 889 interview Q&amp;As.</p>
-          <div class="auth-stat-pills">
-            <span><strong>7</strong> Tracks</span>
-            <span><strong>731</strong> Topics</span>
-            <span><strong>889</strong> Q&amp;As</span>
-            <span><strong>282</strong> Code Apps</span>
+        <div class="auth-side-center">
+          <div class="auth-stack" aria-hidden="true">
+            <div class="auth-note-card card-back">
+              <span class="nc-dot" style="background:#0D9488"></span>
+              <span class="nc-title">SQL &amp; Hibernate</span>
+              <span class="nc-bar"></span>
+              <span class="nc-bar short"></span>
+            </div>
+            <div class="auth-note-card card-mid">
+              <span class="nc-dot" style="background:#2563EB"></span>
+              <span class="nc-title">Advanced Java &amp; Gen AI</span>
+              <span class="nc-bar"></span>
+              <span class="nc-bar short"></span>
+            </div>
+            <div class="auth-note-card card-front">
+              <div class="nc-head">
+                <span class="nc-badge">CORE JAVA 21</span>
+                <span class="nc-count">7 Tracks</span>
+              </div>
+              <span class="nc-title-lg">Structured Notes &amp; Code</span>
+              <span class="nc-bar"></span>
+              <span class="nc-bar med"></span>
+              <div class="nc-mini-row">
+                <span>731 Topics</span>
+                <span>282 Apps</span>
+                <span>889 Q&amp;As</span>
+              </div>
+            </div>
           </div>
-          <div class="auth-hint">Move cursor or drag the 3D crystal to rotate</div>
-        </div>
-      </section>
 
-      <!-- Right Glassmorphic Auth Card -->
-      <section class="auth-panel">
-        <div class="auth-card" id="auth-card">
+          <h2 class="auth-side-title">Everything organized clearly for focused learning.</h2>
+          <ul class="auth-feature-list">
+            <li>${icon('check-circle', 16)} <span>7 separate tracks with clean topic-by-topic navigation</span></li>
+            <li>${icon('check-circle', 16)} <span>Classroom notes, diagrams &amp; 282 clean code examples</span></li>
+            <li>${icon('check-circle', 16)} <span>889 interview Q&amp;As with instant global search</span></li>
+          </ul>
+        </div>
+
+        <div class="auth-side-foot">Java 21 · MySQL 9.7 · Hibernate 6.6 · Jakarta EE 10 · Spring AI</div>
+      </aside>
+
+      <!-- Right: Clean Focused Auth Form -->
+      <main class="auth-main">
+        <div class="auth-card">
           <div class="auth-mobile-brand">
             <span class="auth-brand-mark">${icon('coffee', 18)}</span>
             <strong>Java &amp; AI Hub</strong>
           </div>
 
-          <div class="auth-card-head">
-            <span class="auth-lock-badge">${icon('shield', 13)} Members Only Access</span>
-            <h1 id="auth-title">Welcome back</h1>
-            <p id="auth-subtitle">Sign in to continue your study journey.</p>
+          <div class="auth-head">
+            <h1 id="auth-title">Sign in</h1>
+            <p id="auth-subtitle">Enter your account details to access the notes.</p>
           </div>
 
           <div class="auth-tabs" role="tablist">
-            <div class="auth-tab-slider" id="auth-tab-slider"></div>
             <button type="button" class="auth-tab active" data-mode="signin" role="tab" aria-selected="true">Sign In</button>
             <button type="button" class="auth-tab" data-mode="signup" role="tab" aria-selected="false">Create Account</button>
           </div>
@@ -170,15 +185,15 @@ export function showAuthGate(onSuccess) {
 
           <form id="auth-form" class="auth-form" novalidate>
             <div class="auth-field" id="field-name" hidden>
-              <label for="auth-name">Full Name</label>
+              <label for="auth-name">Full name</label>
               <div class="auth-input-wrap">
                 ${icon('user', 16)}
-                <input type="text" id="auth-name" placeholder="e.g. Govardhan Reddy" autocomplete="name">
+                <input type="text" id="auth-name" placeholder="Your full name" autocomplete="name">
               </div>
             </div>
 
             <div class="auth-field">
-              <label for="auth-email">Email Address</label>
+              <label for="auth-email">Email</label>
               <div class="auth-input-wrap">
                 ${icon('mail', 16)}
                 <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email" required>
@@ -199,42 +214,35 @@ export function showAuthGate(onSuccess) {
             </div>
 
             <div class="auth-field" id="field-confirm" hidden>
-              <label for="auth-confirm">Confirm Password</label>
+              <label for="auth-confirm">Confirm password</label>
               <div class="auth-input-wrap">
                 ${icon('lock', 16)}
-                <input type="password" id="auth-confirm" placeholder="Re-enter your password" autocomplete="new-password">
+                <input type="password" id="auth-confirm" placeholder="Re-enter password" autocomplete="new-password">
                 <button type="button" class="auth-eye-btn" data-toggle-pw="auth-confirm" aria-label="Show password">${icon('eye', 16)}</button>
               </div>
             </div>
 
-            <div class="auth-row" id="row-remember">
-              <label class="auth-check">
-                <input type="checkbox" id="auth-remember" checked>
-                <span>Keep me signed in</span>
-              </label>
-            </div>
+            <label class="auth-check">
+              <input type="checkbox" id="auth-remember" checked>
+              <span>Keep me signed in</span>
+            </label>
 
             <button type="submit" id="auth-submit" class="auth-submit">
               <span id="auth-submit-text">Sign In</span>
-              ${icon('arrow-right', 17)}
+              ${icon('arrow-right', 16)}
             </button>
           </form>
 
           <p class="auth-switch-hint">
-            <span id="auth-switch-prompt">New here?</span>
-            <button type="button" id="auth-switch-link" class="auth-link-btn">Create a free account</button>
+            <span id="auth-switch-prompt">Don't have an account?</span>
+            <button type="button" id="auth-switch-link" class="auth-link-btn">Create account</button>
           </p>
         </div>
-      </section>
+      </main>
     </div>
   `;
 
   document.body.appendChild(gate);
-
-  // Mount interactive 3D canvas
-  const canvas = document.getElementById('auth-3d-canvas');
-  const cardEl = document.getElementById('auth-card');
-  cleanup3D = mountAuth3D(canvas, cardEl);
 
   const errorEl = document.getElementById('auth-error');
   const pwInput = document.getElementById('auth-password');
@@ -255,7 +263,6 @@ export function showAuthGate(onSuccess) {
     mode = next;
     clearError();
     const isUp = mode === 'signup';
-    document.getElementById('auth-tab-slider').style.transform = isUp ? 'translateX(100%)' : 'translateX(0)';
     gate.querySelectorAll('.auth-tab').forEach(b => {
       const active = b.dataset.mode === mode;
       b.classList.toggle('active', active);
@@ -265,14 +272,14 @@ export function showAuthGate(onSuccess) {
     document.getElementById('field-confirm').hidden = !isUp;
     pwStrengthWrap.classList.toggle('hidden', !isUp || !pwInput.value);
     pwInput.autocomplete = isUp ? 'new-password' : 'current-password';
-    pwInput.placeholder = isUp ? 'Create a strong password (min 6 chars)' : 'Enter your password';
-    document.getElementById('auth-title').textContent = isUp ? 'Create your account' : 'Welcome back';
+    pwInput.placeholder = isUp ? 'Minimum 6 characters' : 'Enter your password';
+    document.getElementById('auth-title').textContent = isUp ? 'Create account' : 'Sign in';
     document.getElementById('auth-subtitle').textContent = isUp
-      ? 'Join to unlock all 7 tracks, class notes & examples.'
-      : 'Sign in to continue your study journey.';
-    document.getElementById('auth-submit-text').textContent = isUp ? 'Create Account & Enter' : 'Sign In';
-    document.getElementById('auth-switch-prompt').textContent = isUp ? 'Already have an account?' : 'New here?';
-    document.getElementById('auth-switch-link').textContent = isUp ? 'Sign in instead' : 'Create a free account';
+      ? 'Sign up to unlock all tracks, class notes & examples.'
+      : 'Enter your account details to access the notes.';
+    document.getElementById('auth-submit-text').textContent = isUp ? 'Create Account' : 'Sign In';
+    document.getElementById('auth-switch-prompt').textContent = isUp ? 'Already have an account?' : "Don't have an account?";
+    document.getElementById('auth-switch-link').textContent = isUp ? 'Sign in' : 'Create account';
   }
 
   gate.querySelectorAll('.auth-tab').forEach(btn => {
@@ -282,7 +289,6 @@ export function showAuthGate(onSuccess) {
     setMode(mode === 'signin' ? 'signup' : 'signin');
   });
 
-  // Password show/hide toggles
   gate.querySelectorAll('[data-toggle-pw]').forEach(btn => {
     btn.addEventListener('click', () => {
       const inp = document.getElementById(btn.dataset.togglePw);
@@ -294,7 +300,6 @@ export function showAuthGate(onSuccess) {
     });
   });
 
-  // Live password strength indicator on sign up
   pwInput.addEventListener('input', () => {
     if (mode !== 'signup') return;
     if (!pwInput.value) { pwStrengthWrap.classList.add('hidden'); return; }
@@ -306,7 +311,6 @@ export function showAuthGate(onSuccess) {
     pwStrengthLabel.style.color = st.color;
   });
 
-  // Form submission
   document.getElementById('auth-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     clearError();
@@ -321,22 +325,18 @@ export function showAuthGate(onSuccess) {
       return showError('Please enter a valid email address.');
     }
     if (password.length < 6) {
-      return showError('Password must be at least 6 characters long.');
+      return showError('Password must be at least 6 characters.');
     }
 
     submitBtn.disabled = true;
     const origText = document.getElementById('auth-submit-text').textContent;
-    document.getElementById('auth-submit-text').textContent = mode === 'signup' ? 'Creating account…' : 'Signing in…';
+    document.getElementById('auth-submit-text').textContent = mode === 'signup' ? 'Creating…' : 'Signing in…';
 
     try {
       const users = loadUsers();
       if (mode === 'signup') {
-        if (name.length < 2) {
-          throw new Error('Please enter your full name.');
-        }
-        if (password !== confirm) {
-          throw new Error('Passwords do not match.');
-        }
+        if (name.length < 2) throw new Error('Please enter your full name.');
+        if (password !== confirm) throw new Error('Passwords do not match.');
         if (users.some(u => u.email === email)) {
           throw new Error('An account with this email already exists. Please sign in.');
         }
@@ -350,7 +350,7 @@ export function showAuthGate(onSuccess) {
       } else {
         const found = users.find(u => u.email === email);
         if (!found) {
-          throw new Error('No account found with that email. Switch to Create Account to sign up.');
+          throw new Error('No account found for this email. Switch to Create Account.');
         }
         const attempt = await hashPassword(password, found.salt);
         if (attempt !== found.passwordHash) {
@@ -360,7 +360,7 @@ export function showAuthGate(onSuccess) {
         closeGateAndEnter(found);
       }
     } catch (err) {
-      showError(err.message || 'Authentication failed.');
+      showError(err.message || 'Could not sign in.');
       submitBtn.disabled = false;
       document.getElementById('auth-submit-text').textContent = origText;
     }
@@ -369,11 +369,10 @@ export function showAuthGate(onSuccess) {
   function closeGateAndEnter(user) {
     gate.classList.add('auth-exit');
     setTimeout(() => {
-      if (cleanup3D) cleanup3D();
       gate.remove();
       document.body.classList.remove('auth-locked');
       onSuccess(user);
-    }, 340);
+    }, 240);
   }
 }
 

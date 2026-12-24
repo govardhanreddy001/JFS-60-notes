@@ -1961,3 +1961,35 @@ img, svg { display: block; }
   .tracks-grid { grid-template-columns: 1fr; }
   .track-hero { padding: 22px 18px; }
 }
+
+/* ==========================================================================
+   CLASSROOM NOTES & IMAGE DIAGRAMS
+   ========================================================================== */
+.class-diagram-card {
+  margin: 1.4em 0;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  overflow: hidden;
+  box-shadow: var(--shadow-xs);
+}
+.class-diagram-body {
+  padding: 18px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #FFFFFF;
+}
+.class-diagram-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  cursor: zoom-in;
+  transition: transform 0.2s var(--ease);
+}
+.class-diagram-body img:hover { transform: scale(1.01); }
+.class-note-list li { line-height: 1.65; }
+@media (max-width: 1260px) {
+  .topbar-nav .nav-link { padding: 5px 7px; font-size: 12px; }
+  .search-trigger { min-width: 135px; }
+}

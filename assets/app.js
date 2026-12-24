@@ -199,6 +199,8 @@ async function renderMermaidBlocks(container = document, forceRerender = false) 
 function openDiagramModal(svgHtml) {
   const modal = document.getElementById('diagram-modal');
   const stage = document.getElementById('diagram-modal-stage');
+  const title = document.querySelector('.diagram-dialog-title');
+  if (title) title.textContent = 'Diagram Viewer';
   if (!modal || !stage) return;
   state.diagramZoom = 1;
   stage.innerHTML = svgHtml;
@@ -299,6 +301,24 @@ function enhanceCodeBlocks(container) {
   });
 
   renderMermaidBlocks(container);
+
+  // Wire classroom diagram image zoom modal
+  container.querySelectorAll('[data-action="zoom-image"]').forEach(el => {
+    el.addEventListener('click', () => {
+      const src = el.getAttribute('data-img-src');
+      const cap = el.getAttribute('data-img-cap') || 'Class Diagram';
+      if (!src) return;
+      const modal = document.getElementById('diagram-modal');
+      const stage = document.getElementById('diagram-modal-stage');
+      const title = document.querySelector('.diagram-dialog-title');
+      if (title) title.textContent = cap;
+      state.diagramZoom = 1;
+      stage.innerHTML = `<img src="${escapeHtml(src)}" alt="${escapeHtml(cap)}" style="max-width:86vw;max-height:74vh;border-radius:8px;background:#fff;padding:10px;box-shadow:var(--shadow-md)">`;
+      applyDiagramZoom();
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    });
+  });
 }
 
 function setupScrollSpy() {
@@ -436,9 +456,9 @@ function renderHome() {
         <div class="mobile-track-strip mobile-only">${mobileStrip}</div>
 
         <section class="hero">
-          <div class="hero-badge">${icon('sparkles', 14)} 5 Complete Study Tracks · One Clean Hub</div>
+          <div class="hero-badge">${icon('sparkles', 14)} 6 Complete Study Tracks · One Clean Hub</div>
           <h1>Master Java, SQL, Hibernate, Enterprise &amp; <span class="hero-gradient">Generative AI.</span></h1>
-          <p>Every topic across all 5 study tracks organized separately with syntax-highlighted code, live diagrams, interactive interview Q&amp;As, and reading progress.</p>
+          <p>Every topic across all 5 reference tracks plus your dedicated Classroom Notes organized separately with syntax-highlighted code, live diagrams, interview Q&amp;As, and reading progress.</p>
           <div class="hero-actions">
             <a href="#/track/core-java" class="btn-primary">Start Core Java ${icon('arrow-right', 16)}</a>
             <a href="#/track/generative-ai" class="btn-secondary">${icon('sparkles', 16)} Explore Gen AI</a>
@@ -470,7 +490,7 @@ function renderHome() {
 
         <footer class="home-footer">
           <span>Credits to <strong>Aravind Sir</strong> · <a href="https://github.com/arvind-codegnan" target="_blank" rel="noopener noreferrer">GitHub (@arvind-codegnan)</a></span>
-          <span>Tip: Press <kbd class="kbd">Ctrl K</kbd> anywhere for instant search across all 5 tracks</span>
+          <span>Tip: Press <kbd class="kbd">Ctrl K</kbd> anywhere for instant search across all 6 tracks</span>
         </footer>
       </div>
     </div>
@@ -983,7 +1003,7 @@ function renderInterviewHub() {
   document.getElementById('app').innerHTML = `
     <div class="subpage-container view-enter">
       <div class="subpage-head">
-        <div class="hero-badge">${icon('help-circle', 14)} ${totals.questions} Curated Questions Across 5 Tracks</div>
+        <div class="hero-badge">${icon('help-circle', 14)} ${totals.questions} Curated Questions Across 6 Tracks</div>
         <h1>Interview Preparation Hub</h1>
         <p>Practice every frequently asked interview question across Core Java, SQL, Hibernate, Advanced Java, and Generative AI.</p>
       </div>
@@ -1017,14 +1037,14 @@ function renderBookmarks() {
         ${icon('bookmark', 34)}
         <h3>No bookmarks yet</h3>
         <p>Click <strong>Bookmark</strong> on any topic while reading to save it here for quick revision before interviews.</p>
-        <a href="#/" class="btn-primary" style="margin-top:14px">Explore All 5 Tracks</a>
+        <a href="#/" class="btn-primary" style="margin-top:14px">Explore All 6 Tracks</a>
       </div>`;
 
   document.getElementById('app').innerHTML = `
     <div class="subpage-container view-enter">
       <div class="subpage-head">
         <h1>Saved Bookmarks</h1>
-        <p>Your pinned topics across all 5 study tracks stored locally in this browser.</p>
+        <p>Your pinned topics across all 6 study tracks stored locally in this browser.</p>
       </div>
       ${content}
     </div>

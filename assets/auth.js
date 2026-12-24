@@ -1,4 +1,5 @@
-// Member Authentication Module — Clean centered Vercel/Linear-grade UI with custom JFS 60 logo.
+// Member Authentication Module — Split-screen layout:
+// Left: clean studio 3D artwork showcase | Right: focused Sign In / Create Account form.
 // Uses salted Web Crypto SHA-256 hashing + localStorage registry (swap here for Supabase/Firebase/Clerk later).
 
 import { icon, brandLogo } from './icons.js';
@@ -112,109 +113,122 @@ export function showAuthGate(onSuccess) {
   gate.setAttribute('aria-label', 'Member sign in');
 
   gate.innerHTML = `
-    <div class="auth-backdrop-art" aria-hidden="true">
-      <div class="auth-aura aura-a"></div>
-      <div class="auth-aura aura-b"></div>
-      <div class="auth-dots"></div>
-    </div>
-
-    <div class="auth-topbar">
-      <div class="auth-mini-brand">
-        ${brandLogo(30)}
-        <span>JFS 60 Notes</span>
-      </div>
-      <button type="button" id="auth-theme-btn" class="auth-theme-btn" aria-label="Toggle light or dark theme" title="Toggle theme">
-        ${icon(curTheme() === 'dark' ? 'sun' : 'moon', 17)}
-      </button>
-    </div>
-
-    <main class="auth-center">
-      <div class="auth-card">
-        <div class="auth-logo-wrap">
-          ${brandLogo(54)}
+    <div class="auth-split">
+      <!-- Left: Studio 3D Artwork Showcase -->
+      <aside class="auth-visual" aria-hidden="true">
+        <div class="auth-visual-brand">
+          ${brandLogo(36)}
+          <div>
+            <strong>JFS 60 Notes</strong>
+            <span>Java Full-Stack &amp; AI Portal</span>
+          </div>
         </div>
 
-        <div class="auth-head">
-          <h1 id="auth-title">Welcome to JFS 60 Notes</h1>
-          <p id="auth-subtitle">Sign in to access your study tracks, class notes &amp; code apps.</p>
+        <div class="auth-visual-art">
+          <img src="assets/auth-hero-3d.jpg" alt="3D glass code blocks and database workspace" class="auth-3d-img">
         </div>
 
-        <div class="auth-tabs" role="tablist">
-          <div class="auth-tab-bg" id="auth-tab-bg"></div>
-          <button type="button" class="auth-tab active" data-mode="signin" role="tab" aria-selected="true">Sign In</button>
-          <button type="button" class="auth-tab" data-mode="signup" role="tab" aria-selected="false">Create Account</button>
+        <div class="auth-visual-copy">
+          <h2>Master Java Full-Stack, SQL &amp; <span class="auth-amber">Generative AI</span></h2>
+          <p>All 7 study tracks, classroom notes, 282 clean code apps, diagrams, and 889 interview Q&amp;As in one calm workspace.</p>
+          <div class="auth-visual-stats">
+            <span><strong>7</strong> Tracks</span>
+            <span><strong>731</strong> Topics</span>
+            <span><strong>282</strong> Code Apps</span>
+            <span><strong>889</strong> Q&amp;As</span>
+          </div>
         </div>
+      </aside>
 
-        <div id="auth-error" class="auth-alert hidden" role="alert"></div>
-
-        <form id="auth-form" class="auth-form" novalidate>
-          <div class="auth-field" id="field-name" hidden>
-            <label for="auth-name">Full name</label>
-            <div class="auth-input-wrap">
-              ${icon('user', 16)}
-              <input type="text" id="auth-name" placeholder="Govardhan Reddy" autocomplete="name">
-            </div>
+      <!-- Right: Clean Sign In / Create Account Panel -->
+      <main class="auth-panel">
+        <div class="auth-panel-top">
+          <div class="auth-mobile-brand">
+            ${brandLogo(32)}
+            <strong>JFS 60 Notes</strong>
           </div>
-
-          <div class="auth-field">
-            <label for="auth-email">Email address</label>
-            <div class="auth-input-wrap">
-              ${icon('mail', 16)}
-              <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email" required>
-            </div>
-          </div>
-
-          <div class="auth-field">
-            <label for="auth-password">Password</label>
-            <div class="auth-input-wrap">
-              ${icon('lock', 16)}
-              <input type="password" id="auth-password" placeholder="Enter your password" autocomplete="current-password" required>
-              <button type="button" class="auth-eye-btn" data-toggle-pw="auth-password" aria-label="Show password">${icon('eye', 16)}</button>
-            </div>
-            <div id="pw-strength" class="pw-strength hidden">
-              <div class="pw-strength-track"><div id="pw-strength-fill" class="pw-strength-fill"></div></div>
-              <span id="pw-strength-label">Weak</span>
-            </div>
-          </div>
-
-          <div class="auth-field" id="field-confirm" hidden>
-            <label for="auth-confirm">Confirm password</label>
-            <div class="auth-input-wrap">
-              ${icon('lock', 16)}
-              <input type="password" id="auth-confirm" placeholder="Re-enter your password" autocomplete="new-password">
-              <button type="button" class="auth-eye-btn" data-toggle-pw="auth-confirm" aria-label="Show password">${icon('eye', 16)}</button>
-            </div>
-          </div>
-
-          <label class="auth-check">
-            <input type="checkbox" id="auth-remember" checked>
-            <span>Keep me signed in</span>
-          </label>
-
-          <button type="submit" id="auth-submit" class="auth-submit">
-            <span id="auth-submit-text">Sign In</span>
-            ${icon('arrow-right', 16)}
+          <button type="button" id="auth-theme-btn" class="auth-theme-btn" aria-label="Toggle light or dark theme" title="Toggle theme">
+            ${icon(curTheme() === 'dark' ? 'sun' : 'moon', 17)}
           </button>
-        </form>
+        </div>
 
-        <p class="auth-switch-hint">
-          <span id="auth-switch-prompt">New to JFS 60 Notes?</span>
-          <button type="button" id="auth-switch-link" class="auth-link-btn">Create an account</button>
-        </p>
-      </div>
+        <div class="auth-form-wrap">
+          <div class="auth-head">
+            <h1 id="auth-title">Welcome back</h1>
+            <p id="auth-subtitle">Sign in to access your study tracks, class notes &amp; code apps.</p>
+          </div>
 
-      <div class="auth-meta-strip">
-        <span><span class="meta-dot" style="background:#D97706"></span>7 Tracks</span>
-        <span><span class="meta-dot" style="background:#0D9488"></span>731 Topics</span>
-        <span><span class="meta-dot" style="background:#6366F1"></span>282 Code Apps</span>
-        <span><span class="meta-dot" style="background:#E11D48"></span>889 Q&amp;As</span>
-      </div>
-    </main>
+          <div class="auth-tabs" role="tablist">
+            <div class="auth-tab-bg" id="auth-tab-bg"></div>
+            <button type="button" class="auth-tab active" data-mode="signin" role="tab" aria-selected="true">Sign In</button>
+            <button type="button" class="auth-tab" data-mode="signup" role="tab" aria-selected="false">Create Account</button>
+          </div>
+
+          <div id="auth-error" class="auth-alert hidden" role="alert"></div>
+
+          <form id="auth-form" class="auth-form" novalidate>
+            <div class="auth-field" id="field-name" hidden>
+              <label for="auth-name">Full name</label>
+              <div class="auth-input-wrap">
+                ${icon('user', 16)}
+                <input type="text" id="auth-name" placeholder="Your full name" autocomplete="name">
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <label for="auth-email">Email address</label>
+              <div class="auth-input-wrap">
+                ${icon('mail', 16)}
+                <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email" required>
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <label for="auth-password">Password</label>
+              <div class="auth-input-wrap">
+                ${icon('lock', 16)}
+                <input type="password" id="auth-password" placeholder="Enter your password" autocomplete="current-password" required>
+                <button type="button" class="auth-eye-btn" data-toggle-pw="auth-password" aria-label="Show password">${icon('eye', 16)}</button>
+              </div>
+              <div id="pw-strength" class="pw-strength hidden">
+                <div class="pw-strength-track"><div id="pw-strength-fill" class="pw-strength-fill"></div></div>
+                <span id="pw-strength-label">Weak</span>
+              </div>
+            </div>
+
+            <div class="auth-field" id="field-confirm" hidden>
+              <label for="auth-confirm">Confirm password</label>
+              <div class="auth-input-wrap">
+                ${icon('lock', 16)}
+                <input type="password" id="auth-confirm" placeholder="Re-enter your password" autocomplete="new-password">
+                <button type="button" class="auth-eye-btn" data-toggle-pw="auth-confirm" aria-label="Show password">${icon('eye', 16)}</button>
+              </div>
+            </div>
+
+            <label class="auth-check">
+              <input type="checkbox" id="auth-remember" checked>
+              <span>Keep me signed in</span>
+            </label>
+
+            <button type="submit" id="auth-submit" class="auth-submit">
+              <span id="auth-submit-text">Sign In</span>
+              ${icon('arrow-right', 16)}
+            </button>
+          </form>
+
+          <p class="auth-switch-hint">
+            <span id="auth-switch-prompt">New to JFS 60 Notes?</span>
+            <button type="button" id="auth-switch-link" class="auth-link-btn">Create an account</button>
+          </p>
+        </div>
+
+        <div class="auth-panel-foot">Members-only study workspace · Java 21 &amp; MySQL 9.7</div>
+      </main>
+    </div>
   `;
 
   document.body.appendChild(gate);
 
-  // Auth page theme toggle
   const authThemeBtn = document.getElementById('auth-theme-btn');
   authThemeBtn.addEventListener('click', () => {
     const next = curTheme() === 'dark' ? 'light' : 'dark';
@@ -255,9 +269,9 @@ export function showAuthGate(onSuccess) {
     pwStrengthWrap.classList.toggle('hidden', !isUp || !pwInput.value);
     pwInput.autocomplete = isUp ? 'new-password' : 'current-password';
     pwInput.placeholder = isUp ? 'Create a password (min 6 chars)' : 'Enter your password';
-    document.getElementById('auth-title').textContent = isUp ? 'Create your account' : 'Welcome to JFS 60 Notes';
+    document.getElementById('auth-title').textContent = isUp ? 'Create your account' : 'Welcome back';
     document.getElementById('auth-subtitle').textContent = isUp
-      ? 'Start studying across all 7 tracks and classroom notes.'
+      ? 'Sign up to unlock all 7 tracks, class notes & examples.'
       : 'Sign in to access your study tracks, class notes & code apps.';
     document.getElementById('auth-submit-text').textContent = isUp ? 'Create Account' : 'Sign In';
     document.getElementById('auth-switch-prompt').textContent = isUp ? 'Already have an account?' : 'New to JFS 60 Notes?';

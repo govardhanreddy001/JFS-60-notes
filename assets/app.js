@@ -469,7 +469,7 @@ function renderHome() {
         <section class="guides-grid">${filteredGuides.map(renderGuideCard).join('')}</section>
 
         <footer class="home-footer">
-          <span>Java &amp; AI Reference Hub · Java 21 · MySQL 9.7 LTS · Hibernate 6.6 · Jakarta EE 10 · Spring AI</span>
+          <span>Credits to <strong>Aravind Sir</strong> · <a href="https://github.com/arvind-codegnan" target="_blank" rel="noopener noreferrer">GitHub (@arvind-codegnan)</a></span>
           <span>Tip: Press <kbd class="kbd">Ctrl K</kbd> anywhere for instant search across all 5 tracks</span>
         </footer>
       </div>

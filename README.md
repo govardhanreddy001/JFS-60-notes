@@ -30,3 +30,6 @@ Double-click **`start.bat`**, or run:
 python -m http.server 4173 --bind 127.0.0.1
 ```
 Then open `http://localhost:4173`.
+
+## Credits
+Special thanks to **Aravind Sir** — [github.com/arvind-codegnan](https://github.com/arvind-codegnan).

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="A clean, structured study hub covering all Core Java 21 topics (Variables, Operators, Expressions, Control Flow, Threads, Collections, JDBC) and MySQL 9.7 practice guides with 540+ interview Q&As and interactive diagrams.">
-  <title>Core Java Reference Hub — Complete Study Notes</title>
+  <meta name="description" content="Complete developer study hub covering 5 separate tracks: Core Java 21, SQL & MySQL 9.7, Hibernate ORM 6.6, Advanced Java (Jakarta EE 10, Servlet, JSP), and Generative AI (Java & Spring AI) with 626 topics and 889 interview Q&As.">
+  <title>Java &amp; AI Reference Hub — Complete Study Notes</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -36,17 +36,21 @@
     <div class="topbar-inner">
       <div class="topbar-left">
         <button type="button" id="mobile-menu-btn" class="icon-btn mobile-only" aria-label="Toggle topic navigation" aria-expanded="false"></button>
-        <a href="#/" class="brand" aria-label="Core Java Reference Hub Home">
+        <a href="#/" class="brand" aria-label="Java & AI Reference Hub Home">
           <span class="brand-mark" id="brand-mark"></span>
           <span class="brand-text">
-            <span class="brand-title">Core Java Hub</span>
-            <span class="brand-sub">Java 21 &amp; MySQL Notes</span>
+            <span class="brand-title">Java &amp; AI Hub</span>
+            <span class="brand-sub">5 Complete Study Tracks</span>
           </span>
         </a>
         <nav class="topbar-nav desktop-only" aria-label="Primary navigation">
-          <a href="#/" class="nav-link" data-nav="home">Guides</a>
-          <a href="#/interview-hub" class="nav-link" data-nav="interview">Interview Q&amp;A</a>
-          <a href="#/bookmarks" class="nav-link" data-nav="bookmarks">Bookmarks <span id="nav-bm-count" class="nav-pill hidden">0</span></a>
+          <a href="#/track/core-java" class="nav-link" data-nav="core-java">Core Java</a>
+          <a href="#/track/sql" class="nav-link" data-nav="sql">SQL</a>
+          <a href="#/track/hibernate" class="nav-link" data-nav="hibernate">Hibernate</a>
+          <a href="#/track/advanced-java" class="nav-link" data-nav="advanced-java">Adv. Java</a>
+          <a href="#/track/generative-ai" class="nav-link" data-nav="generative-ai">Gen AI</a>
+          <a href="#/interview-hub" class="nav-link" data-nav="interview">Q&amp;As</a>
+          <a href="#/bookmarks" class="nav-link" data-nav="bookmarks">Saved <span id="nav-bm-count" class="nav-pill hidden">0</span></a>
         </nav>
       </div>
 
@@ -81,7 +85,7 @@
     <div class="search-dialog">
       <div class="search-input-row">
         <span id="search-modal-icon" class="icon-inline muted"></span>
-        <input type="search" id="global-search-input" placeholder="Search 325 topics &amp; 541 interview questions…" autocomplete="off" spellcheck="false">
+        <input type="search" id="global-search-input" placeholder="Search 626 topics &amp; 889 interview questions across 5 tracks…" autocomplete="off" spellcheck="false">
         <kbd class="kbd">Esc</kbd>
       </div>
       <div class="search-filters" role="tablist">

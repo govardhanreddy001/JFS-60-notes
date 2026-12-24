@@ -1,29 +1,32 @@
-# Core Java Reference Hub
+# Java & AI Reference Hub
 
-A fast, clean, offline-ready study website built from the complete **Core Java Reference Material** repository (`arvind-codegnan/core-java-reference-material`).
+A fast, clean, offline-ready multi-track study website built from all **5** `arvind-codegnan` reference repositories—with every track separated into its own dedicated hub and every topic on its own route.
 
-## Included Guides (10 Guides · 325 Topics · 541 Interview Q&As)
+## 5 Separate Tracks · 18 Guides · 626 Topics · 889 Interview Q&As
 
-### Core Java 21 Track
-1. **Variables and Data Types** — 56 topics · 100 interview Q&As
-2. **Operators** — 39 topics · 74 interview Q&As
-3. **Expressions, Statements & Blocks** — 56 topics · 100 interview Q&As
-4. **Control Flow Statements** — 46 topics · 89 interview Q&As
-5. **Threads & Multithreading** — 36 topics · 60 interview Q&As · 10 diagrams
-6. **Java Collections Framework** — 36 topics · 60 interview Q&As · 9 diagrams
-7. **JDBC Database Connectivity** — 23 topics · 58 interview Q&As
+1. **Core Java (`Java 21`)** — 7 guides · 292 topics · 541 interview Q&As
+   - Variables & Data Types · Operators · Expressions, Statements & Blocks · Control Flow · Threads · Collections · JDBC
+2. **SQL & MySQL (`MySQL 9.7 LTS`)** — 4 guides · 83 topics · 50 interview Q&As · 22 ER diagrams
+   - SQL Complete Guide · Employee CRUD Practice Workbook · Single-Table ER Diagram Exercises · ER Diagram Solutions
+3. **Hibernate ORM (`Hibernate 6.6`)** — 1 guide · 42 topics · 59 interview Q&As · 4 diagrams
+   - Hibernate ORM 6.6 Complete Guide
+4. **Advanced Java (`Jakarta EE 10`)** — 3 guides · 108 topics · 180 interview Q&As · 29 diagrams
+   - Jakarta EE 10 · Servlet 6.0 · JSP 3.1
+5. **Generative AI (`Spring AI`)** — 3 guides · 101 topics · 59 interview Q&As
+   - Artificial Intelligence Foundations · Generative AI with Java · Generative AI with Spring AI
 
-### MySQL 9.7 Practice Track
-8. **MySQL Employee CRUD Practice Workbook** — ER diagrams + 47 interactive SQL exercises with collapsible solutions
-9. **Single-Table ER Diagram Practice Pack** — 10 real-world scenarios + 20 Mermaid ER diagrams
-10. **Single-Table ER Diagram Solution Manual** — Complete DDL, sample inserts, and constraint tests
+## Features
+- Separate dedicated landing page for each track (`#/track/<trackId>`)
+- 3-column reading workspace with collapsible sidebar, grouped guide switcher, and scroll-spy TOC
+- Offline syntax highlighter (Java, SQL, XML, Shell) with one-click Copy
+- Offline Mermaid v11 renderer with Light/Dark theme sync, Source toggle, and Zoom modal
+- Interactive Interview Q&A accordions with filtering and Expand/Collapse All
+- Global instant search (`Ctrl+K`) across all 1,515 topics and interview questions
+- Local progress tracking (`Mark Complete`) and `Bookmarks`
 
-## How to Run Locally
-
+## Run Locally
 Double-click **`start.bat`**, or run:
-
 ```bash
 python -m http.server 4173 --bind 127.0.0.1
 ```
-
-Then open `http://localhost:4173` in your browser.
+Then open `http://localhost:4173`.

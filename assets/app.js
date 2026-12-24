@@ -10,12 +10,13 @@ const state = {
   manifest: null,
   guideCache: new Map(),
   searchIndex: null,
-  trackFilter: 'all',
+  guideTrackFilter: 'all',
   currentGuideId: null,
   currentTopicSlug: null,
   activeHighlightObserver: null,
   diagramZoom: 1,
   searchFilter: 'all',
+  searchTrackFilter: 'all',
   searchSelectedIdx: 0,
   searchMatches: [],
   progress: loadProgress(),
@@ -62,6 +63,13 @@ function getGuideCompletedCount(guideId) {
   let count = 0;
   for (const k of state.progress.completed) if (k.startsWith(prefix)) count++;
   return count;
+}
+
+function getTrackCompletedCount(trackId) {
+  if (!state.manifest) return 0;
+  return state.manifest.guides
+    .filter(g => g.trackId === trackId)
+    .reduce((sum, g) => sum + getGuideCompletedCount(g.id), 0);
 }
 
 function updateBookmarkBadge() {
@@ -128,9 +136,8 @@ async function fetchSearchIndex() {
 }
 
 // ============================================================================
-// Mermaid Rendering (Offline v11 + Light/Dark Theme Sync + Modal Zoom)
+// Mermaid Rendering (Offline v11 + Light/Dark Theme Sync + Zoom Modal)
 // ============================================================================
-let mermaidReady = false;
 function getCurrentTheme() {
   return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
 }
@@ -163,7 +170,6 @@ function initMermaid() {
     },
     flowchart: { curve: 'basis', padding: 14 },
   });
-  mermaidReady = true;
   return true;
 }
 
@@ -172,7 +178,6 @@ async function renderMermaidBlocks(container = document, forceRerender = false) 
   if (!initMermaid()) return;
   const blocks = Array.from(container.querySelectorAll('.mermaid-block'));
   for (const block of blocks) {
-    // Skip hidden accordions/details so Mermaid calculates accurate bounding boxes
     if (block.offsetParent === null && !forceRerender) continue;
     if (block.dataset.rendered === 'true' && !forceRerender) continue;
     const raw = block.getAttribute('data-mermaid');
@@ -222,11 +227,10 @@ function closeDiagramModal() {
 }
 
 // ============================================================================
-// Enhance Code Blocks (Syntax Highlighting + Header + One-Click Copy)
+// Enhance Code Blocks & Mermaid Diagrams
 // ============================================================================
 function enhanceCodeBlocks(container) {
-  const pres = container.querySelectorAll('pre[data-lang]');
-  pres.forEach(pre => {
+  container.querySelectorAll('pre[data-lang]').forEach(pre => {
     if (pre.classList.contains('mermaid-source') || pre.parentElement?.classList.contains('code-card')) return;
     const codeEl = pre.querySelector('code');
     if (!codeEl) return;
@@ -245,8 +249,7 @@ function enhanceCodeBlocks(container) {
       </div>
     `;
 
-    const highlighted = highlightCode(rawText, lang);
-    codeEl.innerHTML = highlighted;
+    codeEl.innerHTML = highlightCode(rawText, lang);
     pre.parentNode.insertBefore(card, pre);
     card.appendChild(pre);
 
@@ -266,14 +269,12 @@ function enhanceCodeBlocks(container) {
     });
   });
 
-  // Re-render Mermaid whenever a <details> solution box opens
   container.querySelectorAll('details.solution-box').forEach(det => {
     det.addEventListener('toggle', () => {
       if (det.open) renderMermaidBlocks(det);
     });
   });
 
-  // Wire diagram buttons
   container.querySelectorAll('.mermaid-block').forEach(block => {
     const zoomBtn = block.querySelector('[data-action="zoom-diagram"]');
     const srcBtn = block.querySelector('[data-action="toggle-mermaid-src"]');
@@ -300,9 +301,6 @@ function enhanceCodeBlocks(container) {
   renderMermaidBlocks(container);
 }
 
-// ============================================================================
-// Scroll-Spy for Right TOC
-// ============================================================================
 function setupScrollSpy() {
   if (state.activeHighlightObserver) {
     state.activeHighlightObserver.disconnect();
@@ -310,10 +308,7 @@ function setupScrollSpy() {
   }
   const tocLinks = Array.from(document.querySelectorAll('.toc-link'));
   if (!tocLinks.length) return;
-
-  const targets = tocLinks
-    .map(l => document.getElementById(l.getAttribute('data-target')))
-    .filter(Boolean);
+  const targets = tocLinks.map(l => document.getElementById(l.getAttribute('data-target'))).filter(Boolean);
   if (!targets.length) return;
 
   state.activeHighlightObserver = new IntersectionObserver(entries => {
@@ -328,21 +323,48 @@ function setupScrollSpy() {
 }
 
 // ============================================================================
-// View: HOME HUB
+// Shared Card Builders
+// ============================================================================
+function renderGuideCard(g) {
+  const doneCount = getGuideCompletedCount(g.id);
+  const pct = g.topicCount ? Math.round((doneCount / g.topicCount) * 100) : 0;
+  return `
+    <a href="#/guide/${g.id}/${g.firstSlug}" class="guide-card" style="--guide-accent:${g.accent};--guide-soft:${g.accent}1A;--guide-border:${g.accent}45">
+      <div class="guide-card-top">
+        <div class="guide-icon-box">${icon(g.icon, 22)}</div>
+        <div class="guide-badges">
+          <span class="badge">${escapeHtml(g.trackShort)}</span>
+          <span class="badge badge-accent">${escapeHtml(g.level)}</span>
+        </div>
+      </div>
+      <h3>${escapeHtml(g.title)}</h3>
+      <p>${escapeHtml(g.description)}</p>
+      <div class="guide-card-stats">
+        <span>${icon('book', 13)} ${g.topicCount} topics</span>
+        ${g.codeCount ? `<span>${icon('code', 13)} ${g.codeCount} code</span>` : ''}
+        ${g.mermaidCount ? `<span>${icon('share-2', 13)} ${g.mermaidCount} diagrams</span>` : ''}
+        ${g.questionCount ? `<span>${icon('help-circle', 13)} ${g.questionCount} Q&amp;As</span>` : ''}
+        <span>${icon('clock', 13)} ${g.readMinutes}m</span>
+      </div>
+      <div class="guide-progress">
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <span class="progress-label">${doneCount}/${g.topicCount}</span>
+      </div>
+    </a>
+  `;
+}
+
+// ============================================================================
+// View 1: HOME HUB (5 Separate Tracks Portal + All 18 Guides)
 // ============================================================================
 function renderHome() {
   setGuideAccent('#D97706');
   setActiveTopNav('home');
   state.currentGuideId = null;
   state.currentTopicSlug = null;
-  document.title = 'Core Java Reference Hub — Complete Study Notes';
+  document.title = 'Java & AI Reference Hub — 5 Complete Study Tracks';
 
-  const { totals, guides } = state.manifest;
-  const filtered = guides.filter(g => {
-    if (state.trackFilter === 'java') return g.track === 'Core Java 21';
-    if (state.trackFilter === 'mysql') return g.track === 'MySQL Practice';
-    return true;
-  });
+  const { totals, tracks, guides } = state.manifest;
 
   let continueHtml = '';
   if (state.progress.lastRead) {
@@ -352,7 +374,7 @@ function renderHome() {
       continueHtml = `
         <a href="#/guide/${g.id}/${lr.slug}" class="continue-banner" style="--guide-accent:${g.accent};--guide-soft:${g.accent}1A">
           <div class="continue-meta">
-            <span class="continue-eyebrow">Continue Reading · ${escapeHtml(g.shortTitle)}</span>
+            <span class="continue-eyebrow">Continue Reading · ${escapeHtml(g.trackShort)} › ${escapeHtml(g.shortTitle)}</span>
             <span class="continue-title">${escapeHtml(lr.title)}</span>
             <span class="continue-sub">${getGuideCompletedCount(g.id)} of ${g.topicCount} topics completed in this guide</span>
           </div>
@@ -362,74 +384,95 @@ function renderHome() {
     }
   }
 
-  const cardsHtml = filtered.map(g => {
-    const doneCount = getGuideCompletedCount(g.id);
-    const pct = g.topicCount ? Math.round((doneCount / g.topicCount) * 100) : 0;
+  const trackCardsHtml = tracks.map(tr => {
+    const done = getTrackCompletedCount(tr.id);
+    const pct = tr.topicCount ? Math.round((done / tr.topicCount) * 100) : 0;
     return `
-      <a href="#/guide/${g.id}/${g.firstSlug}" class="guide-card" style="--guide-accent:${g.accent};--guide-soft:${g.accent}1A;--guide-border:${g.accent}45">
-        <div class="guide-card-top">
-          <div class="guide-icon-box">${icon(g.icon, 22)}</div>
-          <div class="guide-badges">
-            <span class="badge">${escapeHtml(g.track)}</span>
-            <span class="badge badge-accent">${escapeHtml(g.level)}</span>
-          </div>
+      <a href="#/track/${tr.id}" class="track-card" style="--guide-accent:${tr.accent};--guide-soft:${tr.accent}1A;--guide-border:${tr.accent}48">
+        <div class="track-card-head">
+          <div class="track-icon-box">${icon(tr.icon, 24)}</div>
+          <span class="badge badge-accent">${escapeHtml(tr.badge)}</span>
         </div>
-        <h3>${escapeHtml(g.title)}</h3>
-        <p>${escapeHtml(g.description)}</p>
-        <div class="guide-card-stats">
-          <span>${icon('book', 13)} ${g.topicCount} topics</span>
-          ${g.codeCount ? `<span>${icon('code', 13)} ${g.codeCount} code</span>` : ''}
-          ${g.mermaidCount ? `<span>${icon('share-2', 13)} ${g.mermaidCount} diagrams</span>` : ''}
-          ${g.questionCount ? `<span>${icon('help-circle', 13)} ${g.questionCount} Q&amp;As</span>` : ''}
-          <span>${icon('clock', 13)} ${g.readMinutes}m</span>
+        <h3>${escapeHtml(tr.title)}</h3>
+        <p>${escapeHtml(tr.description)}</p>
+        <div class="guide-card-stats" style="padding-top:12px">
+          <span>${icon('book', 13)} ${tr.guideCount} ${tr.guideCount === 1 ? 'guide' : 'guides'}</span>
+          <span>${icon('layers', 13)} ${tr.topicCount} topics</span>
+          ${tr.mermaidCount ? `<span>${icon('share-2', 13)} ${tr.mermaidCount} diagrams</span>` : ''}
+          ${tr.questionCount ? `<span>${icon('help-circle', 13)} ${tr.questionCount} Q&amp;As</span>` : ''}
         </div>
         <div class="guide-progress">
           <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-          <span class="progress-label">${doneCount}/${g.topicCount}</span>
+          <span class="progress-label">${done}/${tr.topicCount}</span>
+        </div>
+        <div class="track-card-cta">
+          <span>Open ${escapeHtml(tr.shortTitle)} Track</span>
+          ${icon('arrow-right', 16)}
         </div>
       </a>
     `;
   }).join('');
+
+  const filteredGuides = state.guideTrackFilter === 'all'
+    ? guides
+    : guides.filter(g => g.trackId === state.guideTrackFilter);
+
+  const tabsHtml = [
+    `<button type="button" class="track-tab ${state.guideTrackFilter === 'all' ? 'active' : ''}" data-gfilter="all">All (${guides.length})</button>`,
+    ...tracks.map(tr =>
+      `<button type="button" class="track-tab ${state.guideTrackFilter === tr.id ? 'active' : ''}" data-gfilter="${tr.id}">${escapeHtml(tr.shortTitle)} (${tr.guideCount})</button>`
+    ),
+  ].join('');
+
+  const mobileStrip = tracks.map(tr =>
+    `<a href="#/track/${tr.id}" class="mobile-track-pill" style="--guide-accent:${tr.accent}">${escapeHtml(tr.title)}</a>`
+  ).join('');
 
   const app = document.getElementById('app');
   app.innerHTML = `
     <div class="home-shell view-enter">
       <div class="home-hero-bg"></div>
       <div class="home-container">
+        <div class="mobile-track-strip mobile-only">${mobileStrip}</div>
+
         <section class="hero">
-          <div class="hero-badge">${icon('sparkles', 14)} Complete Java 21 &amp; MySQL 9.7 Study Material</div>
-          <h1>Every Core Java &amp; SQL Topic, <span class="hero-gradient">Structured Clearly.</span></h1>
-          <p>Read every chapter separately with syntax-highlighted examples, live architecture &amp; ER diagrams, searchable interview Q&amp;As, and built-in progress tracking.</p>
+          <div class="hero-badge">${icon('sparkles', 14)} 5 Separate Reference Repositories · One Clean Hub</div>
+          <h1>Master Java, SQL, Hibernate, Enterprise &amp; <span class="hero-gradient">Generative AI.</span></h1>
+          <p>Every topic from all 5 reference repositories organized separately with syntax-highlighted code, live diagrams, interactive interview Q&amp;As, and reading progress.</p>
           <div class="hero-actions">
-            <a href="#/guide/variables/${guides[0].firstSlug}" class="btn-primary">Start Learning Path ${icon('arrow-right', 16)}</a>
-            <a href="#/guide/collections/1-what-is-the-collections-framework" class="btn-secondary">${icon('layers', 16)} Jump to Collections</a>
+            <a href="#/track/core-java" class="btn-primary">Start Core Java ${icon('arrow-right', 16)}</a>
+            <a href="#/track/generative-ai" class="btn-secondary">${icon('sparkles', 16)} Explore Gen AI</a>
+            <a href="#/interview-hub" class="btn-secondary">${icon('help-circle', 16)} ${totals.questions} Q&amp;As</a>
           </div>
         </section>
 
         <section class="stats-strip" aria-label="Content overview">
+          <div class="stat-card"><div class="stat-value">${totals.tracks}</div><div class="stat-label">Separate Tracks</div></div>
           <div class="stat-card"><div class="stat-value">${totals.guides}</div><div class="stat-label">Complete Guides</div></div>
-          <div class="stat-card"><div class="stat-value">${totals.topics}</div><div class="stat-label">Separate Topics</div></div>
+          <div class="stat-card"><div class="stat-value">${totals.topics}</div><div class="stat-label">Study Topics</div></div>
           <div class="stat-card"><div class="stat-value">${totals.codeExamples.toLocaleString()}</div><div class="stat-label">Code Examples</div></div>
-          <div class="stat-card"><div class="stat-value">${totals.diagrams}</div><div class="stat-label">Mermaid Diagrams</div></div>
           <div class="stat-card"><div class="stat-value">${totals.questions}</div><div class="stat-label">Interview Q&amp;As</div></div>
         </section>
 
         ${continueHtml}
 
         <div class="section-bar">
-          <h2 class="section-heading">Learning Path</h2>
-          <div class="track-tabs" role="tablist">
-            <button type="button" class="track-tab ${state.trackFilter === 'all' ? 'active' : ''}" data-track="all">All (${guides.length})</button>
-            <button type="button" class="track-tab ${state.trackFilter === 'java' ? 'active' : ''}" data-track="java">Core Java 21 (${totals.javaGuides})</button>
-            <button type="button" class="track-tab ${state.trackFilter === 'mysql' ? 'active' : ''}" data-track="mysql">MySQL Practice (${totals.mysqlGuides})</button>
-          </div>
+          <h2 class="section-heading">Explore Tracks Separately</h2>
+          <span style="font-size:13px;color:var(--text-muted)">Click any track for its dedicated notes hub</span>
         </div>
+        <section class="tracks-grid">${trackCardsHtml}</section>
 
-        <section class="guides-grid">${cardsHtml}</section>
+        <div class="section-bar">
+          <h2 class="section-heading">All ${guides.length} Guides</h2>
+          <div class="track-tabs" role="tablist">${tabsHtml}</div>
+        </div>
+        <section class="guides-grid">${filteredGuides.map(renderGuideCard).join('')}</section>
 
         <footer class="home-footer">
-          <span>Source material from <a href="${state.manifest.sourceRepo}" target="_blank" rel="noopener noreferrer">arvind-codegnan/core-java-reference-material</a> · Technology Baseline: Java 21, MySQL 9.7, Maven 3.9</span>
-          <span>Tip: Press <kbd class="kbd">Ctrl K</kbd> anywhere for instant search</span>
+          <span>Built from <strong>arvind-codegnan</strong> reference repositories:
+            ${tracks.map(t => `<a href="${t.repoUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.shortTitle)}</a>`).join(' · ')}
+          </span>
+          <span>Tip: Press <kbd class="kbd">Ctrl K</kbd> anywhere for instant search across all 5 tracks</span>
         </footer>
       </div>
     </div>
@@ -437,7 +480,7 @@ function renderHome() {
 
   app.querySelectorAll('.track-tab').forEach(btn => {
     btn.addEventListener('click', () => {
-      state.trackFilter = btn.dataset.track;
+      state.guideTrackFilter = btn.dataset.gfilter;
       renderHome();
     });
   });
@@ -446,7 +489,92 @@ function renderHome() {
 }
 
 // ============================================================================
-// View: GUIDE TOPIC READER (3-Column Workspace)
+// View 2: DEDICATED SEPARATE TRACK PAGE (#/track/:trackId)
+// ============================================================================
+function renderTrackPage(trackId) {
+  const { tracks, guides } = state.manifest;
+  const track = tracks.find(t => t.id === trackId);
+  if (!track) {
+    renderHome();
+    return;
+  }
+
+  state.currentGuideId = null;
+  state.currentTopicSlug = null;
+  setGuideAccent(track.accent);
+  setActiveTopNav(track.id);
+  document.title = `${track.title} Notes — Java & AI Reference Hub`;
+
+  const trackGuides = guides.filter(g => g.trackId === track.id);
+  const done = getTrackCompletedCount(track.id);
+  const pct = track.topicCount ? Math.round((done / track.topicCount) * 100) : 0;
+
+  const otherTracksHtml = tracks
+    .filter(t => t.id !== track.id)
+    .map(t => `
+      <a href="#/track/${t.id}" class="other-track-chip" style="--guide-accent:${t.accent};--guide-soft:${t.accent}1A">
+        <span class="dot-icon">${icon(t.icon, 16)}</span>
+        <div>
+          <strong>${escapeHtml(t.title)}</strong>
+          <span>${t.guideCount} ${t.guideCount === 1 ? 'guide' : 'guides'} · ${t.topicCount} topics</span>
+        </div>
+      </a>
+    `).join('');
+
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <div class="subpage-container view-enter" style="--guide-accent:${track.accent};--guide-soft:${track.accent}1A;--guide-border:${track.accent}48">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="#/">Home</a>
+        ${icon('chevron-right', 13)}
+        <span class="breadcrumb-current">${escapeHtml(track.title)}</span>
+      </nav>
+
+      <section class="track-hero">
+        <div class="track-hero-top">
+          <div class="track-hero-main">
+            <span class="badge badge-accent">${escapeHtml(track.badge)} Track</span>
+            <h1>${escapeHtml(track.title)}</h1>
+            <p>${escapeHtml(track.description)}</p>
+            <div class="track-hero-actions">
+              <a href="#/guide/${track.firstGuideId}/${track.firstSlug}" class="track-btn-accent">
+                Start Reading ${icon('arrow-right', 16)}
+              </a>
+              <a href="${track.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="height:42px">
+                ${icon('external-link', 15)} Source Repo
+              </a>
+            </div>
+          </div>
+          <div class="track-icon-box" style="width:62px;height:62px;border-radius:16px">${icon(track.icon, 30)}</div>
+        </div>
+
+        <div class="track-mini-stats">
+          <div class="track-mini-stat"><strong>${track.guideCount}</strong><span>${track.guideCount === 1 ? 'Guide' : 'Guides'}</span></div>
+          <div class="track-mini-stat"><strong>${track.topicCount}</strong><span>Topics</span></div>
+          <div class="track-mini-stat"><strong>${track.codeCount.toLocaleString()}</strong><span>Code Examples</span></div>
+          <div class="track-mini-stat"><strong>${track.mermaidCount}</strong><span>Diagrams</span></div>
+          <div class="track-mini-stat"><strong>${track.questionCount}</strong><span>Interview Q&amp;As</span></div>
+          <div class="track-mini-stat"><strong>${pct}%</strong><span>Completed (${done}/${track.topicCount})</span></div>
+        </div>
+      </section>
+
+      <div class="section-bar">
+        <h2 class="section-heading">Guides in ${escapeHtml(track.title)}</h2>
+      </div>
+      <section class="guides-grid">${trackGuides.map(renderGuideCard).join('')}</section>
+
+      <section class="other-tracks-bar">
+        <h3 style="margin:0;font-family:var(--font-display);font-size:17px">Switch to Another Track</h3>
+        <div class="other-tracks-grid">${otherTracksHtml}</div>
+      </section>
+    </div>
+  `;
+
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+// ============================================================================
+// View 3: GUIDE TOPIC READER (3-Column Workspace)
 // ============================================================================
 async function renderGuideTopic(guideId, slug, focusQId = null) {
   const app = document.getElementById('app');
@@ -462,8 +590,7 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
     return;
   }
 
-  const topicIdx = slug ? guide.topics.findIndex(t => t.slug === slug) : 0;
-  const idx = topicIdx >= 0 ? topicIdx : 0;
+  const idx = Math.max(0, slug ? guide.topics.findIndex(t => t.slug === slug) : 0);
   const topic = guide.topics[idx];
   const prevTopic = idx > 0 ? guide.topics[idx - 1] : null;
   const nextTopic = idx < guide.topics.length - 1 ? guide.topics[idx + 1] : null;
@@ -471,22 +598,25 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
   state.currentGuideId = guide.id;
   state.currentTopicSlug = topic.slug;
   setGuideAccent(guide.accent);
-  setActiveTopNav('home');
-  document.title = `${topic.title} — ${guide.shortTitle} | Core Java Hub`;
+  setActiveTopNav(guide.trackId);
+  document.title = `${topic.title} — ${guide.shortTitle} | Java & AI Hub`;
 
-  // Save last read position
   state.progress.lastRead = { guideId: guide.id, slug: topic.slug, title: topic.title };
   saveProgress();
 
-  // Check if same guide shell is already mounted so sidebar scroll stays smooth
   const doneCount = getGuideCompletedCount(guide.id);
   const donePct = guide.topicCount ? Math.round((doneCount / guide.topicCount) * 100) : 0;
   const topicDone = isCompleted(guide.id, topic.slug);
   const topicStar = isBookmarked(guide.id, topic.slug);
 
-  const switcherOptions = state.manifest.guides.map(g =>
-    `<option value="${g.id}" ${g.id === guide.id ? 'selected' : ''}>${escapeHtml(g.shortTitle)} (${g.topicCount})</option>`
-  ).join('');
+  // Grouped guide switcher across all 5 tracks!
+  const switcherOptions = state.manifest.tracks.map(tr => {
+    const opts = state.manifest.guides
+      .filter(g => g.trackId === tr.id)
+      .map(g => `<option value="${g.id}" ${g.id === guide.id ? 'selected' : ''}>${escapeHtml(g.shortTitle)} (${g.topicCount})</option>`)
+      .join('');
+    return `<optgroup label="${escapeHtml(tr.title)}">${opts}</optgroup>`;
+  }).join('');
 
   const modulesHtml = guide.modules.map(mod => {
     const items = mod.topics.map(t => {
@@ -501,7 +631,6 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
         </a>
       `;
     }).join('');
-
     return `
       <div class="sidebar-module">
         <button type="button" class="module-toggle">
@@ -513,7 +642,6 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
     `;
   }).join('');
 
-  // Render Body (standard prose OR interactive Interview Q&A suite)
   let bodyContentHtml = '';
   if (topic.isInterview && topic.interviewCategories) {
     const catPills = topic.interviewCategories.map(c =>
@@ -583,9 +711,9 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
           <span class="pager-title">${escapeHtml(nextTopic.label)}. ${escapeHtml(nextTopic.title)}</span>
         </a>
       ` : `
-        <a href="#/" class="pager-card next">
+        <a href="#/track/${guide.trackId}" class="pager-card next">
           <span class="pager-dir">Finished Guide ${icon('check-circle', 13)}</span>
-          <span class="pager-title">Explore Next Topic on Hub</span>
+          <span class="pager-title">Back to ${escapeHtml(guide.track)} Track</span>
         </a>
       `}
     </nav>
@@ -596,7 +724,7 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
     <div class="workspace">
       <aside class="sidebar" id="sidebar" aria-label="Guide topics">
         <div class="sidebar-head">
-          <a href="#/" class="sidebar-back">${icon('chevron-left', 14)} All Guides</a>
+          <a href="#/track/${guide.trackId}" class="sidebar-back">${icon('chevron-left', 14)} ${escapeHtml(guide.track)} Track</a>
           <select id="guide-switcher" class="guide-switcher" aria-label="Switch guide">${switcherOptions}</select>
           <div class="sidebar-search-wrap">
             ${icon('search', 14)}
@@ -615,7 +743,7 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
           <nav class="breadcrumbs" aria-label="Breadcrumb">
             <a href="#/">Home</a>
             ${icon('chevron-right', 13)}
-            <span>${escapeHtml(guide.track)}</span>
+            <a href="#/track/${guide.trackId}">${escapeHtml(guide.trackShort)}</a>
             ${icon('chevron-right', 13)}
             <a href="#/guide/${guide.id}/${guide.firstSlug}">${escapeHtml(guide.shortTitle)}</a>
             ${icon('chevron-right', 13)}
@@ -657,7 +785,6 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
     </div>
   `;
 
-  // Wire Sidebar Controls
   document.getElementById('guide-switcher')?.addEventListener('change', (e) => {
     const targetGuide = state.manifest.guides.find(g => g.id === e.target.value);
     if (targetGuide) location.hash = `#/guide/${targetGuide.id}/${targetGuide.firstSlug}`;
@@ -682,14 +809,9 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
     });
   });
 
-  // Scroll active sidebar item into view
-  const activeSideItem = document.querySelector('#sidebar-scroll .topic-link.active');
-  activeSideItem?.scrollIntoView({ block: 'center', behavior: 'instant' });
-
-  // Mobile sidebar backdrop close
+  document.querySelector('#sidebar-scroll .topic-link.active')?.scrollIntoView({ block: 'center', behavior: 'instant' });
   document.getElementById('sidebar-backdrop')?.addEventListener('click', closeMobileSidebar);
 
-  // Wire Complete & Bookmark Buttons
   document.getElementById('toggle-complete-btn')?.addEventListener('click', (e) => {
     const key = topicKey(guide.id, topic.slug);
     const nowDone = !state.progress.completed.has(key);
@@ -722,7 +844,7 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
     } else {
       state.progress.bookmarks.unshift({
         guideId: guide.id,
-        guideTitle: guide.shortTitle,
+        guideTitle: `${guide.trackShort} · ${guide.shortTitle}`,
         accent: guide.accent,
         slug: topic.slug,
         label: topic.label,
@@ -737,18 +859,15 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
     showToast(!exists ? 'Added to Bookmarks' : 'Removed from Bookmarks');
   });
 
-  // Wire local anchor links & TOC links
   document.querySelectorAll('.toc-link').forEach(link => {
     link.addEventListener('click', () => {
-      const target = document.getElementById(link.dataset.target);
-      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById(link.dataset.target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   });
 
   document.querySelectorAll('.reader-article a[data-local-anchor]').forEach(a => {
     a.addEventListener('click', (ev) => {
-      const id = a.getAttribute('data-local-anchor');
-      const target = document.getElementById(id);
+      const target = document.getElementById(a.getAttribute('data-local-anchor'));
       if (target) {
         ev.preventDefault();
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -756,12 +875,7 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
     });
   });
 
-  // Wire Interview Q&A Controls
-  if (topic.isInterview) {
-    setupInterviewControls();
-  }
-
-  // Highlight code + render Mermaid diagrams
+  if (topic.isInterview) setupInterviewControls();
   enhanceCodeBlocks(document.querySelector('.reader-article'));
   setupScrollSpy();
   closeMobileSidebar();
@@ -810,7 +924,6 @@ function setupInterviewControls() {
 
   let activeCat = 'all';
   const filterInput = document.getElementById('qa-filter-input');
-
   function applyQaFilter() {
     const q = (filterInput?.value || '').trim().toLowerCase();
     document.querySelectorAll('.qa-category-block').forEach(block => {
@@ -833,57 +946,68 @@ function setupInterviewControls() {
       applyQaFilter();
     });
   });
-
   filterInput?.addEventListener('input', applyQaFilter);
 }
 
 // ============================================================================
-// View: INTERVIEW Q&A HUB
+// View 4: INTERVIEW Q&A HUB (Grouped by All 5 Tracks!)
 // ============================================================================
 function renderInterviewHub() {
   setGuideAccent('#7C3AED');
   setActiveTopNav('interview');
-  document.title = 'Interview Q&A Hub — 541 Questions | Core Java Hub';
+  document.title = `Interview Q&A Hub — ${state.manifest.totals.questions} Questions | Java & AI Hub`;
 
-  const interviewGuides = state.manifest.guides.filter(g => g.questionCount > 0);
-  const totalQ = interviewGuides.reduce((s, g) => s + g.questionCount, 0);
-
-  const cards = interviewGuides.map(g => {
-    const iqTopic = g.modules.flatMap(m => m.topics).find(t => t.isInterview);
-    const slug = iqTopic ? iqTopic.slug : g.firstSlug;
+  const { tracks, guides, totals } = state.manifest;
+  const sectionsHtml = tracks.map(tr => {
+    const iqGuides = guides.filter(g => g.trackId === tr.id && g.questionCount > 0);
+    if (!iqGuides.length) return '';
+    const cards = iqGuides.map(g => {
+      const iqTopic = g.modules.flatMap(m => m.topics).find(t => t.isInterview);
+      const slug = iqTopic ? iqTopic.slug : g.firstSlug;
+      return `
+        <a href="#/guide/${g.id}/${slug}" class="hub-card" style="--guide-accent:${g.accent};--guide-soft:${g.accent}1A;--guide-border:${g.accent}45">
+          <div class="guide-card-top" style="margin-bottom:4px">
+            <div class="guide-icon-box">${icon(g.icon, 20)}</div>
+            <span class="badge badge-accent">${g.questionCount} Q&amp;As</span>
+          </div>
+          <h3 style="margin:0;font-family:var(--font-display);font-size:17px">${escapeHtml(g.shortTitle)}</h3>
+          <p style="margin:0;font-size:13.3px;color:var(--text-secondary);flex:1">Grouped accordions with search, code examples, and quick revision notes.</p>
+          <span style="display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--guide-accent)">Open Q&amp;As ${icon('arrow-right', 14)}</span>
+        </a>
+      `;
+    }).join('');
     return `
-      <a href="#/guide/${g.id}/${slug}" class="hub-card" style="--guide-accent:${g.accent};--guide-soft:${g.accent}1A;--guide-border:${g.accent}45">
-        <div class="guide-card-top" style="margin-bottom:4px">
-          <div class="guide-icon-box">${icon(g.icon, 20)}</div>
-          <span class="badge badge-accent">${g.questionCount} Q&amp;As</span>
-        </div>
-        <h3 style="margin:0;font-family:var(--font-display);font-size:17px">${escapeHtml(g.shortTitle)} Interview Prep</h3>
-        <p style="margin:0;font-size:13.5px;color:var(--text-secondary);flex:1">Grouped accordions with search, code examples, and quick revision notes.</p>
-        <span style="display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--guide-accent)">Open Q&amp;As ${icon('arrow-right', 14)}</span>
-      </a>
+      <section class="iq-track-section">
+        <h2 class="iq-track-heading">
+          <span class="iq-track-dot" style="background:${tr.accent}"></span>
+          <span>${escapeHtml(tr.title)}</span>
+          <span class="badge">${tr.questionCount} Q&amp;As</span>
+        </h2>
+        <div class="hub-grid">${cards}</div>
+      </section>
     `;
   }).join('');
 
   document.getElementById('app').innerHTML = `
     <div class="subpage-container view-enter">
       <div class="subpage-head">
-        <div class="hero-badge">${icon('help-circle', 14)} ${totalQ} Curated Questions</div>
+        <div class="hero-badge">${icon('help-circle', 14)} ${totals.questions} Curated Questions Across 5 Tracks</div>
         <h1>Interview Preparation Hub</h1>
-        <p>Practice every frequently asked Core Java interview question across all 7 guides—with structured accordions, instant filtering, and runnable examples.</p>
+        <p>Practice every frequently asked interview question across Core Java, SQL, Hibernate, Advanced Java, and Generative AI.</p>
       </div>
-      <div class="hub-grid">${cards}</div>
+      ${sectionsHtml}
     </div>
   `;
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 // ============================================================================
-// View: BOOKMARKS
+// View 5: BOOKMARKS
 // ============================================================================
 function renderBookmarks() {
   setGuideAccent('#D97706');
   setActiveTopNav('bookmarks');
-  document.title = 'Bookmarks | Core Java Hub';
+  document.title = 'Saved Bookmarks | Java & AI Hub';
 
   const bms = state.progress.bookmarks;
   const content = bms.length
@@ -901,14 +1025,14 @@ function renderBookmarks() {
         ${icon('bookmark', 34)}
         <h3>No bookmarks yet</h3>
         <p>Click <strong>Bookmark</strong> on any topic while reading to save it here for quick revision before interviews.</p>
-        <a href="#/" class="btn-primary" style="margin-top:14px">Browse All Guides</a>
+        <a href="#/" class="btn-primary" style="margin-top:14px">Explore All 5 Tracks</a>
       </div>`;
 
   document.getElementById('app').innerHTML = `
     <div class="subpage-container view-enter">
       <div class="subpage-head">
         <h1>Saved Bookmarks</h1>
-        <p>Your pinned Java &amp; MySQL topics stored locally in this browser.</p>
+        <p>Your pinned topics across all 5 study tracks stored locally in this browser.</p>
       </div>
       ${content}
     </div>
@@ -928,7 +1052,7 @@ function renderBookmarks() {
 }
 
 // ============================================================================
-// Global Search Command Palette (Ctrl+K)
+// Global Search Command Palette (Ctrl+K across all 1,515 entries)
 // ============================================================================
 async function openSearchModal() {
   const modal = document.getElementById('search-modal');
@@ -958,11 +1082,10 @@ function runGlobalSearch() {
     if (state.searchFilter === 'topic' && item.k === 'question') return false;
     if (state.searchFilter === 'question' && item.k !== 'question') return false;
     if (!terms.length) return item.k === 'topic';
-    const hay = `${item.t} ${item.gt} ${item.p || ''} ${item.sub || ''}`.toLowerCase();
+    const hay = `${item.t} ${item.gt} ${item.tr || ''} ${item.p || ''} ${item.sub || ''}`.toLowerCase();
     return terms.every(tm => hay.includes(tm));
   });
 
-  // Rank exact title matches higher
   if (terms.length) {
     results.sort((a, b) => {
       const at = a.t.toLowerCase();
@@ -974,7 +1097,7 @@ function runGlobalSearch() {
   }
 
   countEl.textContent = `${results.length} result${results.length === 1 ? '' : 's'}`;
-  const shown = results.slice(0, 40);
+  const shown = results.slice(0, 45);
   state.searchMatches = shown;
   state.searchSelectedIdx = 0;
 
@@ -988,6 +1111,8 @@ function runGlobalSearch() {
       <span class="sr-badge" style="background:${r.ac}">${escapeHtml(r.l)}</span>
       <span class="sr-body">
         <div class="sr-meta">
+          <strong style="color:${r.ac}">${escapeHtml(r.tr || '')}</strong>
+          <span>›</span>
           <span>${escapeHtml(r.gt)}</span>
           <span>·</span>
           <span>${r.k === 'question' ? 'Interview Q&amp;A' : r.k === 'interview' ? 'Interview Set' : 'Topic'}</span>
@@ -1012,7 +1137,7 @@ function openSearchResult(idx) {
 }
 
 // ============================================================================
-// Mobile Sidebar Helpers
+// Mobile Sidebar Helpers & Hash Router
 // ============================================================================
 function toggleMobileSidebar() {
   const sb = document.getElementById('sidebar');
@@ -1029,21 +1154,19 @@ function closeMobileSidebar() {
   document.getElementById('mobile-menu-btn')?.setAttribute('aria-expanded', 'false');
 }
 
-// ============================================================================
-// Hash Router
-// ============================================================================
 function handleRoute() {
   const rawHash = location.hash || '#/';
   const [pathPart, queryPart] = rawHash.slice(1).split('?');
   const params = new URLSearchParams(queryPart || '');
   const segs = pathPart.split('/').filter(Boolean);
 
-  // Show mobile menu button only inside guide view
   const mmb = document.getElementById('mobile-menu-btn');
   if (mmb) mmb.style.visibility = segs[0] === 'guide' ? 'visible' : 'hidden';
 
   if (segs[0] === 'guide' && segs[1]) {
     renderGuideTopic(segs[1], segs[2] || '', params.get('q'));
+  } else if (segs[0] === 'track' && segs[1]) {
+    renderTrackPage(segs[1]);
   } else if (segs[0] === 'interview-hub') {
     renderInterviewHub();
   } else if (segs[0] === 'bookmarks') {
@@ -1057,7 +1180,6 @@ function handleRoute() {
 // App Initialization
 // ============================================================================
 async function init() {
-  // Mount static header icons
   document.getElementById('brand-mark').innerHTML = icon('coffee', 19);
   document.getElementById('search-trigger-icon').innerHTML = icon('search', 15);
   document.getElementById('search-modal-icon').innerHTML = icon('search', 18);
@@ -1067,8 +1189,7 @@ async function init() {
 
   const themeBtn = document.getElementById('theme-toggle');
   const syncThemeIcon = () => {
-    const dark = getCurrentTheme() === 'dark';
-    themeBtn.innerHTML = icon(dark ? 'sun' : 'moon', 18);
+    themeBtn.innerHTML = icon(getCurrentTheme() === 'dark' ? 'sun' : 'moon', 18);
   };
   syncThemeIcon();
 
@@ -1080,7 +1201,6 @@ async function init() {
     renderMermaidBlocks(document, true);
   });
 
-  // Font size switcher
   const curFont = document.documentElement.getAttribute('data-fontsize') || 'md';
   document.querySelectorAll('.font-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.font === curFont);
@@ -1092,10 +1212,7 @@ async function init() {
     });
   });
 
-  // Mobile menu button
   document.getElementById('mobile-menu-btn').addEventListener('click', toggleMobileSidebar);
-
-  // Global search triggers
   document.getElementById('global-search-trigger').addEventListener('click', openSearchModal);
   document.getElementById('search-modal').addEventListener('click', (e) => {
     if (e.target.id === 'search-modal') closeSearchModal();
@@ -1109,7 +1226,6 @@ async function init() {
     });
   });
 
-  // Diagram zoom modal controls
   document.getElementById('diagram-close-btn').addEventListener('click', closeDiagramModal);
   document.getElementById('diagram-modal').addEventListener('click', (e) => {
     if (e.target.id === 'diagram-modal') closeDiagramModal();
@@ -1127,7 +1243,6 @@ async function init() {
     applyDiagramZoom();
   });
 
-  // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
@@ -1161,7 +1276,6 @@ async function init() {
     }
   });
 
-  // Reading progress & scroll-to-top
   const progressBar = document.getElementById('reading-progress');
   const scrollTopBtn = document.getElementById('scroll-top-btn');
   scrollTopBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
@@ -1173,7 +1287,6 @@ async function init() {
     scrollTopBtn.classList.toggle('visible', window.scrollY > 420);
   }, { passive: true });
 
-  // Load manifest and start router
   try {
     await fetchManifest();
     updateBookmarkBadge();

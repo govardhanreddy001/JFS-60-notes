@@ -224,10 +224,6 @@ export function showAuthGate(onSuccess) {
             <span id="auth-switch-prompt">New here?</span>
             <button type="button" id="auth-switch-link" class="auth-link-btn">Create a free account</button>
           </p>
-
-          <div class="auth-card-foot">
-            Credits to <strong>Aravind Sir</strong> · <a href="https://github.com/arvind-codegnan" target="_blank" rel="noopener noreferrer">@arvind-codegnan</a>
-          </div>
         </div>
       </section>
     </div>

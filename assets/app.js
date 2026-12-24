@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { highlightCode, formatLangLabel } from './highlighter.js';
+import { getCurrentUser, showAuthGate, signOut, renderMemberMenuHTML } from './auth.js';
 
 // ============================================================================
 // State & Persistence
@@ -1211,6 +1212,13 @@ function closeMobileSidebar() {
 }
 
 function handleRoute() {
+  if (!getCurrentUser()) {
+    closeSearchModal();
+    closeDiagramModal();
+    closeMobileSidebar();
+    showAuthGate(onAuthenticated);
+    return;
+  }
   const rawHash = location.hash || '#/';
   const [pathPart, queryPart] = rawHash.slice(1).split('?');
   const params = new URLSearchParams(queryPart || '');
@@ -1300,6 +1308,7 @@ async function init() {
   });
 
   document.addEventListener('keydown', (e) => {
+    if (!getCurrentUser()) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       openSearchModal();
@@ -1346,8 +1355,13 @@ async function init() {
   try {
     await fetchManifest();
     updateBookmarkBadge();
-    handleRoute();
     window.addEventListener('hashchange', handleRoute);
+    const user = getCurrentUser();
+    if (user) {
+      onAuthenticated(user);
+    } else {
+      showAuthGate(onAuthenticated);
+    }
   } catch (err) {
     document.getElementById('app').innerHTML = `
       <div class="subpage-container">
@@ -1359,6 +1373,52 @@ async function init() {
       </div>
     `;
   }
+}
+
+let memberOutsideBound = false;
+function mountMemberMenu(user) {
+  const slot = document.getElementById('member-slot');
+  if (!slot || !user) return;
+  slot.innerHTML = renderMemberMenuHTML(user, state.progress.completed.size, state.progress.bookmarks.length);
+  const btn = document.getElementById('member-avatar-btn');
+  const dd = document.getElementById('member-dropdown');
+  const signOutBtn = document.getElementById('member-signout-btn');
+
+  btn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isHidden = dd.classList.contains('hidden');
+    if (isHidden) {
+      const nums = dd.querySelectorAll('.member-dd-stats strong');
+      if (nums[0]) nums[0].textContent = String(state.progress.completed.size);
+      if (nums[1]) nums[1].textContent = String(state.progress.bookmarks.length);
+    }
+    dd.classList.toggle('hidden', !isHidden);
+    btn.setAttribute('aria-expanded', String(isHidden));
+  });
+
+  if (!memberOutsideBound) {
+    memberOutsideBound = true;
+    document.addEventListener('click', (e) => {
+      const s = document.getElementById('member-slot');
+      if (s && !s.contains(e.target)) {
+        document.getElementById('member-dropdown')?.classList.add('hidden');
+        document.getElementById('member-avatar-btn')?.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
+  signOutBtn?.addEventListener('click', () => {
+    signOut();
+    slot.innerHTML = '';
+    showToast('Signed out securely');
+    showAuthGate(onAuthenticated);
+  });
+}
+
+function onAuthenticated(user) {
+  document.documentElement.classList.remove('auth-prelock');
+  mountMemberMenu(user);
+  handleRoute();
 }
 
 init();

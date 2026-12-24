@@ -1,4 +1,4 @@
-import { icon } from './icons.js';
+import { icon, brandLogo } from './icons.js';
 import { highlightCode, formatLangLabel } from './highlighter.js';
 import { getCurrentUser, showAuthGate, signOut, renderMemberMenuHTML } from './auth.js';
 
@@ -383,7 +383,7 @@ function renderHome() {
   setActiveTopNav('home');
   state.currentGuideId = null;
   state.currentTopicSlug = null;
-  document.title = 'Java & AI Reference Hub — 5 Complete Study Tracks';
+  document.title = 'JFS 60 Notes — 7 Complete Study Tracks';
 
   const { totals, tracks, guides } = state.manifest;
 
@@ -1244,7 +1244,7 @@ function handleRoute() {
 // App Initialization
 // ============================================================================
 async function init() {
-  document.getElementById('brand-mark').innerHTML = icon('coffee', 19);
+  document.getElementById('brand-mark').innerHTML = brandLogo(34);
   document.getElementById('search-trigger-icon').innerHTML = icon('search', 15);
   document.getElementById('search-modal-icon').innerHTML = icon('search', 18);
   document.getElementById('mobile-menu-btn').innerHTML = icon('menu', 20);

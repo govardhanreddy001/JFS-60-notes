@@ -51,3 +51,29 @@ export function icon(name, size = 18, cls = '') {
   const inner = PATHS[name] || PATHS.code;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon ${cls}" aria-hidden="true">${inner}</svg>`;
 }
+
+export function brandLogo(size = 36) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 48 48" fill="none" class="jfs-logo" aria-hidden="true">
+    <defs>
+      <linearGradient id="jfs-g-bg" x1="4" y1="2" x2="44" y2="46" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#1E1B4B"/>
+        <stop offset="55%" stop-color="#0F172A"/>
+        <stop offset="100%" stop-color="#111827"/>
+      </linearGradient>
+      <linearGradient id="jfs-g-am" x1="10" y1="12" x2="26" y2="36" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FBBF24"/>
+        <stop offset="100%" stop-color="#EA580C"/>
+      </linearGradient>
+      <linearGradient id="jfs-g-tl" x1="28" y1="12" x2="38" y2="36" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#38BDF8"/>
+        <stop offset="100%" stop-color="#6366F1"/>
+      </linearGradient>
+    </defs>
+    <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#jfs-g-bg)"/>
+    <rect x="2.75" y="2.75" width="42.5" height="42.5" rx="11.25" stroke="white" stroke-opacity="0.16" stroke-width="1.5"/>
+    <path d="M18.5 14L10.5 24L18.5 34" stroke="url(#jfs-g-am)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M29.5 14L37.5 24L29.5 34" stroke="url(#jfs-g-tl)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M24 17.2L27.6 24L24 30.8L20.4 24L24 17.2Z" fill="url(#jfs-g-am)"/>
+    <path d="M24 17.2L27.6 24H24V17.2Z" fill="#FEF3C7" fill-opacity="0.72"/>
+  </svg>`;
+}

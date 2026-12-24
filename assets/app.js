@@ -456,9 +456,9 @@ function renderHome() {
         <div class="mobile-track-strip mobile-only">${mobileStrip}</div>
 
         <section class="hero">
-          <div class="hero-badge">${icon('sparkles', 14)} 6 Complete Study Tracks · One Clean Hub</div>
+          <div class="hero-badge">${icon('sparkles', 14)} 7 Complete Study Tracks · One Clean Hub</div>
           <h1>Master Java, SQL, Hibernate, Enterprise &amp; <span class="hero-gradient">Generative AI.</span></h1>
-          <p>Every topic across all 5 reference tracks plus your dedicated Classroom Notes organized separately with syntax-highlighted code, live diagrams, interview Q&amp;As, and reading progress.</p>
+          <p>All 5 reference tracks plus your Classroom Notes and 282 clean Classroom Code Examples organized separately with syntax highlighting, live diagrams, interview Q&amp;As, and reading progress.</p>
           <div class="hero-actions">
             <a href="#/track/core-java" class="btn-primary">Start Core Java ${icon('arrow-right', 16)}</a>
             <a href="#/track/generative-ai" class="btn-secondary">${icon('sparkles', 16)} Explore Gen AI</a>
@@ -490,7 +490,7 @@ function renderHome() {
 
         <footer class="home-footer">
           <span>Credits to <strong>Aravind Sir</strong> · <a href="https://github.com/arvind-codegnan" target="_blank" rel="noopener noreferrer">GitHub (@arvind-codegnan)</a></span>
-          <span>Tip: Press <kbd class="kbd">Ctrl K</kbd> anywhere for instant search across all 6 tracks</span>
+          <span>Tip: Press <kbd class="kbd">Ctrl K</kbd> anywhere for instant search across all 7 tracks</span>
         </footer>
       </div>
     </div>
@@ -1003,7 +1003,7 @@ function renderInterviewHub() {
   document.getElementById('app').innerHTML = `
     <div class="subpage-container view-enter">
       <div class="subpage-head">
-        <div class="hero-badge">${icon('help-circle', 14)} ${totals.questions} Curated Questions Across 6 Tracks</div>
+        <div class="hero-badge">${icon('help-circle', 14)} ${totals.questions} Curated Questions Across 7 Tracks</div>
         <h1>Interview Preparation Hub</h1>
         <p>Practice every frequently asked interview question across Core Java, SQL, Hibernate, Advanced Java, and Generative AI.</p>
       </div>
@@ -1037,14 +1037,14 @@ function renderBookmarks() {
         ${icon('bookmark', 34)}
         <h3>No bookmarks yet</h3>
         <p>Click <strong>Bookmark</strong> on any topic while reading to save it here for quick revision before interviews.</p>
-        <a href="#/" class="btn-primary" style="margin-top:14px">Explore All 6 Tracks</a>
+        <a href="#/" class="btn-primary" style="margin-top:14px">Explore All 7 Tracks</a>
       </div>`;
 
   document.getElementById('app').innerHTML = `
     <div class="subpage-container view-enter">
       <div class="subpage-head">
         <h1>Saved Bookmarks</h1>
-        <p>Your pinned topics across all 6 study tracks stored locally in this browser.</p>
+        <p>Your pinned topics across all 7 study tracks stored locally in this browser.</p>
       </div>
       ${content}
     </div>

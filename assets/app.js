@@ -404,17 +404,29 @@ function renderHome() {
     }
   }
 
-  const trackCardsHtml = tracks.map(tr => {
+  const refTracks = tracks.filter(t => t.id !== 'classroom-notes' && t.id !== 'classroom-examples');
+  const classTracks = tracks.filter(t => t.id === 'classroom-notes' || t.id === 'classroom-examples');
+
+  function buildTrackCard(tr, showQuickLinks = false) {
     const done = getTrackCompletedCount(tr.id);
     const pct = tr.topicCount ? Math.round((done / tr.topicCount) * 100) : 0;
+    const tGuides = guides.filter(g => g.trackId === tr.id);
+    const quickLinksHtml = showQuickLinks ? `
+      <div class="quick-sublinks">
+        ${tGuides.map(g => `<a href="#/guide/${g.id}/${g.firstSlug}" class="quick-sublink">${escapeHtml(g.shortTitle)}</a>`).join('')}
+      </div>
+    ` : '';
     return `
-      <a href="#/track/${tr.id}" class="track-card" style="--guide-accent:${tr.accent};--guide-soft:${tr.accent}1A;--guide-border:${tr.accent}48">
-        <div class="track-card-head">
-          <div class="track-icon-box">${icon(tr.icon, 24)}</div>
-          <span class="badge badge-accent">${escapeHtml(tr.badge)}</span>
-        </div>
-        <h3>${escapeHtml(tr.title)}</h3>
-        <p>${escapeHtml(tr.description)}</p>
+      <div class="track-card" style="--guide-accent:${tr.accent};--guide-soft:${tr.accent}1A;--guide-border:${tr.accent}48">
+        <a href="#/track/${tr.id}" style="display:flex;flex-direction:column;flex:1">
+          <div class="track-card-head">
+            <div class="track-icon-box">${icon(tr.icon, 24)}</div>
+            <span class="badge badge-accent">${escapeHtml(tr.badge)}</span>
+          </div>
+          <h3>${escapeHtml(tr.title)}</h3>
+          <p>${escapeHtml(tr.description)}</p>
+        </a>
+        ${quickLinksHtml}
         <div class="guide-card-stats" style="padding-top:12px">
           <span>${icon('book', 13)} ${tr.guideCount} ${tr.guideCount === 1 ? 'guide' : 'guides'}</span>
           <span>${icon('layers', 13)} ${tr.topicCount} topics</span>
@@ -425,24 +437,16 @@ function renderHome() {
           <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
           <span class="progress-label">${done}/${tr.topicCount}</span>
         </div>
-        <div class="track-card-cta">
-          <span>Open ${escapeHtml(tr.shortTitle)} Track</span>
+        <a href="#/track/${tr.id}" class="track-card-cta">
+          <span>Open ${escapeHtml(tr.shortTitle)} Separately</span>
           ${icon('arrow-right', 16)}
-        </div>
-      </a>
+        </a>
+      </div>
     `;
-  }).join('');
+  }
 
-  const filteredGuides = state.guideTrackFilter === 'all'
-    ? guides
-    : guides.filter(g => g.trackId === state.guideTrackFilter);
-
-  const tabsHtml = [
-    `<button type="button" class="track-tab ${state.guideTrackFilter === 'all' ? 'active' : ''}" data-gfilter="all">All (${guides.length})</button>`,
-    ...tracks.map(tr =>
-      `<button type="button" class="track-tab ${state.guideTrackFilter === tr.id ? 'active' : ''}" data-gfilter="${tr.id}">${escapeHtml(tr.shortTitle)} (${tr.guideCount})</button>`
-    ),
-  ].join('');
+  const refCardsHtml = refTracks.map(tr => buildTrackCard(tr, tr.guideCount > 1)).join('');
+  const classCardsHtml = classTracks.map(tr => buildTrackCard(tr, true)).join('');
 
   const mobileStrip = tracks.map(tr =>
     `<a href="#/track/${tr.id}" class="mobile-track-pill" style="--guide-accent:${tr.accent}">${escapeHtml(tr.title)}</a>`
@@ -456,13 +460,13 @@ function renderHome() {
         <div class="mobile-track-strip mobile-only">${mobileStrip}</div>
 
         <section class="hero">
-          <div class="hero-badge">${icon('sparkles', 14)} 7 Complete Study Tracks · One Clean Hub</div>
+          <div class="hero-badge">${icon('sparkles', 14)} 7 Complete Study Tracks · Separated Cleanly</div>
           <h1>Master Java, SQL, Hibernate, Enterprise &amp; <span class="hero-gradient">Generative AI.</span></h1>
-          <p>All 5 reference tracks plus your Classroom Notes and 282 clean Classroom Code Examples organized separately with syntax highlighting, live diagrams, interview Q&amp;As, and reading progress.</p>
+          <p>Choose any track below to open only its notes, diagrams, interview Q&amp;As, or classroom code separately.</p>
           <div class="hero-actions">
-            <a href="#/track/core-java" class="btn-primary">Start Core Java ${icon('arrow-right', 16)}</a>
-            <a href="#/track/generative-ai" class="btn-secondary">${icon('sparkles', 16)} Explore Gen AI</a>
-            <a href="#/interview-hub" class="btn-secondary">${icon('help-circle', 16)} ${totals.questions} Q&amp;As</a>
+            <a href="#/track/core-java" class="btn-primary">Core Java ${icon('arrow-right', 16)}</a>
+            <a href="#/track/classroom-notes" class="btn-secondary">${icon('book', 16)} Class Notes</a>
+            <a href="#/track/classroom-examples" class="btn-secondary">${icon('terminal', 16)} Examples</a>
           </div>
         </section>
 
@@ -477,16 +481,16 @@ function renderHome() {
         ${continueHtml}
 
         <div class="section-bar">
-          <h2 class="section-heading">Explore Tracks Separately</h2>
-          <span style="font-size:13px;color:var(--text-muted)">Click any track for its dedicated notes hub</span>
+          <h2 class="section-heading">Classroom Notes &amp; Examples</h2>
+          <span style="font-size:13px;color:var(--text-muted)">Shared during classes — kept completely separate</span>
         </div>
-        <section class="tracks-grid">${trackCardsHtml}</section>
+        <section class="classroom-grid">${classCardsHtml}</section>
 
-        <div class="section-bar">
-          <h2 class="section-heading">All ${guides.length} Guides</h2>
-          <div class="track-tabs" role="tablist">${tabsHtml}</div>
+        <div class="section-bar" style="margin-top:42px">
+          <h2 class="section-heading">Reference Tracks</h2>
+          <span style="font-size:13px;color:var(--text-muted)">Open any subject for its own dedicated workspace</span>
         </div>
-        <section class="guides-grid">${filteredGuides.map(renderGuideCard).join('')}</section>
+        <section class="tracks-grid">${refCardsHtml}</section>
 
         <footer class="home-footer">
           <span>Credits to <strong>Aravind Sir</strong> · <a href="https://github.com/arvind-codegnan" target="_blank" rel="noopener noreferrer">GitHub (@arvind-codegnan)</a></span>
@@ -495,13 +499,6 @@ function renderHome() {
       </div>
     </div>
   `;
-
-  app.querySelectorAll('.track-tab').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.guideTrackFilter = btn.dataset.gfilter;
-      renderHome();
-    });
-  });
 
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -888,6 +885,7 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
   });
 
   if (topic.isInterview) setupInterviewControls();
+  setupExampleFileTabs(document.querySelector('.reader-article'));
   enhanceCodeBlocks(document.querySelector('.reader-article'));
   setupScrollSpy();
   closeMobileSidebar();
@@ -906,6 +904,52 @@ async function renderGuideTopic(guideId, slug, focusQId = null) {
   } else {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
+}
+
+function setupExampleFileTabs(container) {
+  if (!container) return;
+  const blocks = Array.from(container.querySelectorAll('.example-file-block'));
+  if (blocks.length < 2) return;
+
+  const tabsBar = document.createElement('div');
+  tabsBar.className = 'example-file-tabs';
+  tabsBar.setAttribute('role', 'tablist');
+
+  const btnAll = document.createElement('button');
+  btnAll.type = 'button';
+  btnAll.className = 'example-file-tab';
+  btnAll.textContent = `All Files (${blocks.length})`;
+  tabsBar.appendChild(btnAll);
+
+  const fileBtns = blocks.map((b, i) => {
+    const codeName = b.querySelector('.example-file-heading code')?.textContent?.split('/').pop() || `File ${i + 1}`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `example-file-tab ${i === 0 ? 'active' : ''}`;
+    btn.textContent = codeName;
+    tabsBar.appendChild(btn);
+    return btn;
+  });
+
+  function showIdx(idx) {
+    btnAll.classList.toggle('active', idx === -1);
+    fileBtns.forEach((fb, i) => fb.classList.toggle('active', i === idx));
+    blocks.forEach((b, i) => b.classList.toggle('hidden', idx !== -1 && i !== idx));
+  }
+
+  btnAll.addEventListener('click', () => showIdx(-1));
+  fileBtns.forEach((fb, i) => fb.addEventListener('click', () => showIdx(i)));
+
+  // Default: show ONLY the first file cleanly instead of dumping all 10+ files down the page!
+  blocks[0].parentNode.insertBefore(tabsBar, blocks[0]);
+  showIdx(0);
+
+  // Clicking a file in the right-hand TOC switches straight to that file tab
+  document.querySelectorAll('.toc-link').forEach((link, i) => {
+    link.addEventListener('click', () => {
+      if (i < blocks.length) showIdx(i);
+    });
+  });
 }
 
 function setupInterviewControls() {

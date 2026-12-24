@@ -1,0 +1,5 @@
+.vercel
+start.bat
+*.log
+.DS_Store
+Thumbs.db

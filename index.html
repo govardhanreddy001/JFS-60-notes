@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-fontsize="md">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A clean, structured study hub covering all Core Java 21 topics (Variables, Operators, Expressions, Control Flow, Threads, Collections, JDBC) and MySQL 9.7 practice guides with 540+ interview Q&As and interactive diagrams.">
+  <title>Core Java Reference Hub — Complete Study Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script>
+    // Apply saved theme immediately to prevent flash of wrong theme
+    (function () {
+      try {
+        var t = localStorage.getItem('cjh_theme');
+        if (t === 'dark' || t === 'light') {
+          document.documentElement.setAttribute('data-theme', t);
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+        var f = localStorage.getItem('cjh_fontsize');
+        if (f === 'sm' || f === 'md' || f === 'lg') {
+          document.documentElement.setAttribute('data-fontsize', f);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <!-- Reading Progress Bar -->
+  <div id="reading-progress" class="reading-progress" aria-hidden="true"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <button type="button" id="mobile-menu-btn" class="icon-btn mobile-only" aria-label="Toggle topic navigation" aria-expanded="false"></button>
+        <a href="#/" class="brand" aria-label="Core Java Reference Hub Home">
+          <span class="brand-mark" id="brand-mark"></span>
+          <span class="brand-text">
+            <span class="brand-title">Core Java Hub</span>
+            <span class="brand-sub">Java 21 &amp; MySQL Notes</span>
+          </span>
+        </a>
+        <nav class="topbar-nav desktop-only" aria-label="Primary navigation">
+          <a href="#/" class="nav-link" data-nav="home">Guides</a>
+          <a href="#/interview-hub" class="nav-link" data-nav="interview">Interview Q&amp;A</a>
+          <a href="#/bookmarks" class="nav-link" data-nav="bookmarks">Bookmarks <span id="nav-bm-count" class="nav-pill hidden">0</span></a>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="global-search-trigger" class="search-trigger" aria-label="Search all topics and interview questions">
+          <span id="search-trigger-icon" class="icon-inline"></span>
+          <span class="search-trigger-text">Search topics, code, Q&amp;As...</span>
+          <kbd class="kbd">Ctrl K</kbd>
+        </button>
+
+        <div class="font-controls desktop-only" role="group" aria-label="Reading font size">
+          <button type="button" class="font-btn" data-font="sm" title="Compact text">A-</button>
+          <button type="button" class="font-btn" data-font="md" title="Default text">A</button>
+          <button type="button" class="font-btn" data-font="lg" title="Large text">A+</button>
+        </div>
+
+        <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle dark mode" title="Toggle theme"></button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main SPA Root -->
+  <main id="app" class="app-root" tabindex="-1">
+    <div class="loading-screen">
+      <div class="spinner"></div>
+      <p>Loading study material…</p>
+    </div>
+  </main>
+
+  <!-- Global Search Command Palette -->
+  <div id="search-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Search notes">
+    <div class="search-dialog">
+      <div class="search-input-row">
+        <span id="search-modal-icon" class="icon-inline muted"></span>
+        <input type="search" id="global-search-input" placeholder="Search 325 topics &amp; 541 interview questions…" autocomplete="off" spellcheck="false">
+        <kbd class="kbd">Esc</kbd>
+      </div>
+      <div class="search-filters" role="tablist">
+        <button type="button" class="filter-chip active" data-sfilter="all">All</button>
+        <button type="button" class="filter-chip" data-sfilter="topic">Topics</button>
+        <button type="button" class="filter-chip" data-sfilter="question">Interview Q&amp;As</button>
+        <span id="search-count" class="search-count"></span>
+      </div>
+      <div id="search-results" class="search-results"></div>
+      <div class="search-footer">
+        <span><kbd class="kbd-sm">↑</kbd> <kbd class="kbd-sm">↓</kbd> navigate</span>
+        <span><kbd class="kbd-sm">Enter</kbd> open</span>
+        <span><kbd class="kbd-sm">Esc</kbd> close</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mermaid Diagram Zoom Modal -->
+  <div id="diagram-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Expanded diagram view">
+    <div class="diagram-dialog">
+      <div class="diagram-dialog-head">
+        <span class="diagram-dialog-title">Diagram Viewer</span>
+        <div class="diagram-dialog-controls">
+          <button type="button" id="diagram-zoom-out" class="diagram-ctrl-btn" title="Zoom out">−</button>
+          <span id="diagram-zoom-level" class="diagram-zoom-label">100%</span>
+          <button type="button" id="diagram-zoom-in" class="diagram-ctrl-btn" title="Zoom in">+</button>
+          <button type="button" id="diagram-zoom-reset" class="diagram-ctrl-btn" title="Reset zoom">Reset</button>
+          <button type="button" id="diagram-close-btn" class="icon-btn" aria-label="Close diagram"></button>
+        </div>
+      </div>
+      <div id="diagram-modal-body" class="diagram-modal-body">
+        <div id="diagram-modal-stage" class="diagram-modal-stage"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Back to top button -->
+  <button type="button" id="scroll-top-btn" class="scroll-top-btn" aria-label="Scroll to top" title="Back to top"></button>
+
+  <!-- Toast notifications -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Offline Mermaid v11 renderer -->
+  <script src="assets/vendor/mermaid.min.js" defer></script>
+  <!-- App Modules -->
+  <script type="module" src="assets/app.js"></script>
+</body>
+</html>

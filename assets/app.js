@@ -1,0 +1,1195 @@
+import { icon } from './icons.js';
+import { highlightCode, formatLangLabel } from './highlighter.js';
+
+// ============================================================================
+// State & Persistence
+// ============================================================================
+const STORAGE_KEY = 'cjh_progress_v1';
+
+const state = {
+  manifest: null,
+  guideCache: new Map(),
+  searchIndex: null,
+  trackFilter: 'all',
+  currentGuideId: null,
+  currentTopicSlug: null,
+  activeHighlightObserver: null,
+  diagramZoom: 1,
+  searchFilter: 'all',
+  searchSelectedIdx: 0,
+  searchMatches: [],
+  progress: loadProgress(),
+};
+
+function loadProgress() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    return {
+      completed: new Set(raw.completed || []),
+      bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks : [],
+      lastRead: raw.lastRead || null,
+    };
+  } catch {
+    return { completed: new Set(), bookmarks: [], lastRead: null };
+  }
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      completed: Array.from(state.progress.completed),
+      bookmarks: state.progress.bookmarks,
+      lastRead: state.progress.lastRead,
+    }));
+  } catch {}
+  updateBookmarkBadge();
+}
+
+function topicKey(guideId, slug) {
+  return `${guideId}::${slug}`;
+}
+
+function isCompleted(guideId, slug) {
+  return state.progress.completed.has(topicKey(guideId, slug));
+}
+
+function isBookmarked(guideId, slug) {
+  return state.progress.bookmarks.some(b => b.guideId === guideId && b.slug === slug);
+}
+
+function getGuideCompletedCount(guideId) {
+  const prefix = `${guideId}::`;
+  let count = 0;
+  for (const k of state.progress.completed) if (k.startsWith(prefix)) count++;
+  return count;
+}
+
+function updateBookmarkBadge() {
+  const el = document.getElementById('nav-bm-count');
+  if (!el) return;
+  const n = state.progress.bookmarks.length;
+  el.textContent = String(n);
+  el.classList.toggle('hidden', n === 0);
+}
+
+// ============================================================================
+// Toast & Helpers
+// ============================================================================
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function setGuideAccent(color) {
+  document.documentElement.style.setProperty('--guide-accent', color || '#D97706');
+}
+
+function setActiveTopNav(name) {
+  document.querySelectorAll('.topbar-nav .nav-link').forEach(a => {
+    a.classList.toggle('active', a.dataset.nav === name);
+  });
+}
+
+// ============================================================================
+// Data Fetching (Lazy + Cached)
+// ============================================================================
+async function fetchManifest() {
+  if (state.manifest) return state.manifest;
+  const res = await fetch('data/manifest.json');
+  if (!res.ok) throw new Error('Failed to load manifest.json');
+  state.manifest = await res.json();
+  return state.manifest;
+}
+
+async function fetchGuide(guideId) {
+  if (state.guideCache.has(guideId)) return state.guideCache.get(guideId);
+  const res = await fetch(`data/guides/${guideId}.json`);
+  if (!res.ok) throw new Error(`Failed to load guide: ${guideId}`);
+  const data = await res.json();
+  state.guideCache.set(guideId, data);
+  return data;
+}
+
+async function fetchSearchIndex() {
+  if (state.searchIndex) return state.searchIndex;
+  const res = await fetch('data/search-index.json');
+  if (!res.ok) throw new Error('Failed to load search index');
+  state.searchIndex = await res.json();
+  return state.searchIndex;
+}
+
+// ============================================================================
+// Mermaid Rendering (Offline v11 + Light/Dark Theme Sync + Modal Zoom)
+// ============================================================================
+let mermaidReady = false;
+function getCurrentTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+}
+
+function initMermaid() {
+  if (!window.mermaid) return false;
+  const dark = getCurrentTheme() === 'dark';
+  window.mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: 'strict',
+    theme: dark ? 'dark' : 'base',
+    themeVariables: dark ? {
+      fontFamily: 'Inter, system-ui, sans-serif',
+      fontSize: '13px',
+      primaryColor: '#1E293B',
+      primaryTextColor: '#F1F5F9',
+      primaryBorderColor: '#475569',
+      lineColor: '#94A3B8',
+      secondaryColor: '#0F172A',
+      tertiaryColor: '#172033',
+    } : {
+      fontFamily: 'Inter, system-ui, sans-serif',
+      fontSize: '13px',
+      primaryColor: '#FEF3C7',
+      primaryTextColor: '#1E293B',
+      primaryBorderColor: '#D97706',
+      lineColor: '#64748B',
+      secondaryColor: '#ECFDF5',
+      tertiaryColor: '#F8FAFC',
+    },
+    flowchart: { curve: 'basis', padding: 14 },
+  });
+  mermaidReady = true;
+  return true;
+}
+
+let mermaidSeq = 0;
+async function renderMermaidBlocks(container = document, forceRerender = false) {
+  if (!initMermaid()) return;
+  const blocks = Array.from(container.querySelectorAll('.mermaid-block'));
+  for (const block of blocks) {
+    // Skip hidden accordions/details so Mermaid calculates accurate bounding boxes
+    if (block.offsetParent === null && !forceRerender) continue;
+    if (block.dataset.rendered === 'true' && !forceRerender) continue;
+    const raw = block.getAttribute('data-mermaid');
+    if (!raw) continue;
+    const canvas = block.querySelector('.mermaid-canvas');
+    if (!canvas) continue;
+    try {
+      const id = `mmd-${++mermaidSeq}`;
+      const { svg } = await window.mermaid.render(id, raw);
+      canvas.innerHTML = svg;
+      block.dataset.rendered = 'true';
+    } catch (err) {
+      console.warn('Mermaid render error:', err);
+      canvas.innerHTML = `<pre class="code-fallback"><code>${escapeHtml(raw)}</code></pre>`;
+    }
+  }
+}
+
+function openDiagramModal(svgHtml) {
+  const modal = document.getElementById('diagram-modal');
+  const stage = document.getElementById('diagram-modal-stage');
+  if (!modal || !stage) return;
+  state.diagramZoom = 1;
+  stage.innerHTML = svgHtml;
+  const svg = stage.querySelector('svg');
+  if (svg) {
+    svg.style.maxWidth = 'none';
+    svg.style.width = 'auto';
+    svg.style.minWidth = 'min(760px, 80vw)';
+    svg.style.height = 'auto';
+  }
+  applyDiagramZoom();
+  modal.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+
+function applyDiagramZoom() {
+  const stage = document.getElementById('diagram-modal-stage');
+  const lbl = document.getElementById('diagram-zoom-level');
+  if (stage) stage.style.transform = `scale(${state.diagramZoom})`;
+  if (lbl) lbl.textContent = `${Math.round(state.diagramZoom * 100)}%`;
+}
+
+function closeDiagramModal() {
+  document.getElementById('diagram-modal')?.classList.add('hidden');
+  document.body.style.overflow = '';
+}
+
+// ============================================================================
+// Enhance Code Blocks (Syntax Highlighting + Header + One-Click Copy)
+// ============================================================================
+function enhanceCodeBlocks(container) {
+  const pres = container.querySelectorAll('pre[data-lang]');
+  pres.forEach(pre => {
+    if (pre.classList.contains('mermaid-source') || pre.parentElement?.classList.contains('code-card')) return;
+    const codeEl = pre.querySelector('code');
+    if (!codeEl) return;
+    const lang = pre.getAttribute('data-lang') || 'plaintext';
+    const rawText = codeEl.textContent || '';
+
+    const card = document.createElement('div');
+    card.className = 'code-card';
+    card.innerHTML = `
+      <div class="code-header">
+        <div class="code-lang-group">
+          <span class="code-dots"><i></i><i></i><i></i></span>
+          <span class="code-lang">${escapeHtml(formatLangLabel(lang))}</span>
+        </div>
+        <button type="button" class="copy-btn" aria-label="Copy code">${icon('copy', 13)} <span>Copy</span></button>
+      </div>
+    `;
+
+    const highlighted = highlightCode(rawText, lang);
+    codeEl.innerHTML = highlighted;
+    pre.parentNode.insertBefore(card, pre);
+    card.appendChild(pre);
+
+    const copyBtn = card.querySelector('.copy-btn');
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(rawText);
+        copyBtn.classList.add('copied');
+        copyBtn.innerHTML = `${icon('check', 13)} <span>Copied</span>`;
+        setTimeout(() => {
+          copyBtn.classList.remove('copied');
+          copyBtn.innerHTML = `${icon('copy', 13)} <span>Copy</span>`;
+        }, 1600);
+      } catch {
+        showToast('Press Ctrl+C to copy');
+      }
+    });
+  });
+
+  // Re-render Mermaid whenever a <details> solution box opens
+  container.querySelectorAll('details.solution-box').forEach(det => {
+    det.addEventListener('toggle', () => {
+      if (det.open) renderMermaidBlocks(det);
+    });
+  });
+
+  // Wire diagram buttons
+  container.querySelectorAll('.mermaid-block').forEach(block => {
+    const zoomBtn = block.querySelector('[data-action="zoom-diagram"]');
+    const srcBtn = block.querySelector('[data-action="toggle-mermaid-src"]');
+    const canvas = block.querySelector('.mermaid-canvas');
+    const srcPre = block.querySelector('.mermaid-source');
+
+    zoomBtn?.addEventListener('click', () => {
+      const svg = canvas?.innerHTML;
+      if (svg) openDiagramModal(svg);
+    });
+    srcBtn?.addEventListener('click', () => {
+      const showSrc = srcPre.classList.contains('hidden');
+      srcPre.classList.toggle('hidden', !showSrc);
+      canvas.classList.toggle('hidden', showSrc);
+      srcBtn.textContent = showSrc ? 'Diagram' : 'Source';
+      if (showSrc && !srcPre.dataset.hl) {
+        const c = srcPre.querySelector('code');
+        if (c) c.innerHTML = highlightCode(c.textContent || '', 'plaintext');
+        srcPre.dataset.hl = 'true';
+      }
+    });
+  });
+
+  renderMermaidBlocks(container);
+}
+
+// ============================================================================
+// Scroll-Spy for Right TOC
+// ============================================================================
+function setupScrollSpy() {
+  if (state.activeHighlightObserver) {
+    state.activeHighlightObserver.disconnect();
+    state.activeHighlightObserver = null;
+  }
+  const tocLinks = Array.from(document.querySelectorAll('.toc-link'));
+  if (!tocLinks.length) return;
+
+  const targets = tocLinks
+    .map(l => document.getElementById(l.getAttribute('data-target')))
+    .filter(Boolean);
+  if (!targets.length) return;
+
+  state.activeHighlightObserver = new IntersectionObserver(entries => {
+    const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (visible.length) {
+      const id = visible[0].target.id;
+      tocLinks.forEach(l => l.classList.toggle('active', l.getAttribute('data-target') === id));
+    }
+  }, { rootMargin: '-76px 0px -70% 0px', threshold: 0.05 });
+
+  targets.forEach(t => state.activeHighlightObserver.observe(t));
+}
+
+// ============================================================================
+// View: HOME HUB
+// ============================================================================
+function renderHome() {
+  setGuideAccent('#D97706');
+  setActiveTopNav('home');
+  state.currentGuideId = null;
+  state.currentTopicSlug = null;
+  document.title = 'Core Java Reference Hub — Complete Study Notes';
+
+  const { totals, guides } = state.manifest;
+  const filtered = guides.filter(g => {
+    if (state.trackFilter === 'java') return g.track === 'Core Java 21';
+    if (state.trackFilter === 'mysql') return g.track === 'MySQL Practice';
+    return true;
+  });
+
+  let continueHtml = '';
+  if (state.progress.lastRead) {
+    const lr = state.progress.lastRead;
+    const g = guides.find(x => x.id === lr.guideId);
+    if (g) {
+      continueHtml = `
+        <a href="#/guide/${g.id}/${lr.slug}" class="continue-banner" style="--guide-accent:${g.accent};--guide-soft:${g.accent}1A">
+          <div class="continue-meta">
+            <span class="continue-eyebrow">Continue Reading · ${escapeHtml(g.shortTitle)}</span>
+            <span class="continue-title">${escapeHtml(lr.title)}</span>
+            <span class="continue-sub">${getGuideCompletedCount(g.id)} of ${g.topicCount} topics completed in this guide</span>
+          </div>
+          <span class="continue-cta">Resume ${icon('arrow-right', 15)}</span>
+        </a>
+      `;
+    }
+  }
+
+  const cardsHtml = filtered.map(g => {
+    const doneCount = getGuideCompletedCount(g.id);
+    const pct = g.topicCount ? Math.round((doneCount / g.topicCount) * 100) : 0;
+    return `
+      <a href="#/guide/${g.id}/${g.firstSlug}" class="guide-card" style="--guide-accent:${g.accent};--guide-soft:${g.accent}1A;--guide-border:${g.accent}45">
+        <div class="guide-card-top">
+          <div class="guide-icon-box">${icon(g.icon, 22)}</div>
+          <div class="guide-badges">
+            <span class="badge">${escapeHtml(g.track)}</span>
+            <span class="badge badge-accent">${escapeHtml(g.level)}</span>
+          </div>
+        </div>
+        <h3>${escapeHtml(g.title)}</h3>
+        <p>${escapeHtml(g.description)}</p>
+        <div class="guide-card-stats">
+          <span>${icon('book', 13)} ${g.topicCount} topics</span>
+          ${g.codeCount ? `<span>${icon('code', 13)} ${g.codeCount} code</span>` : ''}
+          ${g.mermaidCount ? `<span>${icon('share-2', 13)} ${g.mermaidCount} diagrams</span>` : ''}
+          ${g.questionCount ? `<span>${icon('help-circle', 13)} ${g.questionCount} Q&amp;As</span>` : ''}
+          <span>${icon('clock', 13)} ${g.readMinutes}m</span>
+        </div>
+        <div class="guide-progress">
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <span class="progress-label">${doneCount}/${g.topicCount}</span>
+        </div>
+      </a>
+    `;
+  }).join('');
+
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <div class="home-shell view-enter">
+      <div class="home-hero-bg"></div>
+      <div class="home-container">
+        <section class="hero">
+          <div class="hero-badge">${icon('sparkles', 14)} Complete Java 21 &amp; MySQL 9.7 Study Material</div>
+          <h1>Every Core Java &amp; SQL Topic, <span class="hero-gradient">Structured Clearly.</span></h1>
+          <p>Read every chapter separately with syntax-highlighted examples, live architecture &amp; ER diagrams, searchable interview Q&amp;As, and built-in progress tracking.</p>
+          <div class="hero-actions">
+            <a href="#/guide/variables/${guides[0].firstSlug}" class="btn-primary">Start Learning Path ${icon('arrow-right', 16)}</a>
+            <a href="#/guide/collections/1-what-is-the-collections-framework" class="btn-secondary">${icon('layers', 16)} Jump to Collections</a>
+          </div>
+        </section>
+
+        <section class="stats-strip" aria-label="Content overview">
+          <div class="stat-card"><div class="stat-value">${totals.guides}</div><div class="stat-label">Complete Guides</div></div>
+          <div class="stat-card"><div class="stat-value">${totals.topics}</div><div class="stat-label">Separate Topics</div></div>
+          <div class="stat-card"><div class="stat-value">${totals.codeExamples.toLocaleString()}</div><div class="stat-label">Code Examples</div></div>
+          <div class="stat-card"><div class="stat-value">${totals.diagrams}</div><div class="stat-label">Mermaid Diagrams</div></div>
+          <div class="stat-card"><div class="stat-value">${totals.questions}</div><div class="stat-label">Interview Q&amp;As</div></div>
+        </section>
+
+        ${continueHtml}
+
+        <div class="section-bar">
+          <h2 class="section-heading">Learning Path</h2>
+          <div class="track-tabs" role="tablist">
+            <button type="button" class="track-tab ${state.trackFilter === 'all' ? 'active' : ''}" data-track="all">All (${guides.length})</button>
+            <button type="button" class="track-tab ${state.trackFilter === 'java' ? 'active' : ''}" data-track="java">Core Java 21 (${totals.javaGuides})</button>
+            <button type="button" class="track-tab ${state.trackFilter === 'mysql' ? 'active' : ''}" data-track="mysql">MySQL Practice (${totals.mysqlGuides})</button>
+          </div>
+        </div>
+
+        <section class="guides-grid">${cardsHtml}</section>
+
+        <footer class="home-footer">
+          <span>Source material from <a href="${state.manifest.sourceRepo}" target="_blank" rel="noopener noreferrer">arvind-codegnan/core-java-reference-material</a> · Technology Baseline: Java 21, MySQL 9.7, Maven 3.9</span>
+          <span>Tip: Press <kbd class="kbd">Ctrl K</kbd> anywhere for instant search</span>
+        </footer>
+      </div>
+    </div>
+  `;
+
+  app.querySelectorAll('.track-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.trackFilter = btn.dataset.track;
+      renderHome();
+    });
+  });
+
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+// ============================================================================
+// View: GUIDE TOPIC READER (3-Column Workspace)
+// ============================================================================
+async function renderGuideTopic(guideId, slug, focusQId = null) {
+  const app = document.getElementById('app');
+  if (!state.guideCache.has(guideId)) {
+    app.innerHTML = `<div class="loading-screen"><div class="spinner"></div><p>Loading guide…</p></div>`;
+  }
+
+  let guide;
+  try {
+    guide = await fetchGuide(guideId);
+  } catch (e) {
+    app.innerHTML = `<div class="subpage-container"><div class="empty-state"><h3>Guide not found</h3><p>${escapeHtml(e.message)}</p><a href="#/" class="btn-primary" style="margin-top:14px">Back to Home</a></div></div>`;
+    return;
+  }
+
+  const topicIdx = slug ? guide.topics.findIndex(t => t.slug === slug) : 0;
+  const idx = topicIdx >= 0 ? topicIdx : 0;
+  const topic = guide.topics[idx];
+  const prevTopic = idx > 0 ? guide.topics[idx - 1] : null;
+  const nextTopic = idx < guide.topics.length - 1 ? guide.topics[idx + 1] : null;
+
+  state.currentGuideId = guide.id;
+  state.currentTopicSlug = topic.slug;
+  setGuideAccent(guide.accent);
+  setActiveTopNav('home');
+  document.title = `${topic.title} — ${guide.shortTitle} | Core Java Hub`;
+
+  // Save last read position
+  state.progress.lastRead = { guideId: guide.id, slug: topic.slug, title: topic.title };
+  saveProgress();
+
+  // Check if same guide shell is already mounted so sidebar scroll stays smooth
+  const doneCount = getGuideCompletedCount(guide.id);
+  const donePct = guide.topicCount ? Math.round((doneCount / guide.topicCount) * 100) : 0;
+  const topicDone = isCompleted(guide.id, topic.slug);
+  const topicStar = isBookmarked(guide.id, topic.slug);
+
+  const switcherOptions = state.manifest.guides.map(g =>
+    `<option value="${g.id}" ${g.id === guide.id ? 'selected' : ''}>${escapeHtml(g.shortTitle)} (${g.topicCount})</option>`
+  ).join('');
+
+  const modulesHtml = guide.modules.map(mod => {
+    const items = mod.topics.map(t => {
+      const act = t.slug === topic.slug ? 'active' : '';
+      const dn = isCompleted(guide.id, t.slug) ? 'done' : '';
+      const bm = isBookmarked(guide.id, t.slug);
+      return `
+        <a href="#/guide/${guide.id}/${t.slug}" class="topic-link ${act} ${dn}" data-slug="${t.slug}" data-search="${escapeHtml((t.label + ' ' + t.title).toLowerCase())}">
+          <span class="topic-num">${dn ? icon('check', 11) : escapeHtml(t.label)}</span>
+          <span class="topic-link-title" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</span>
+          ${bm ? `<span class="topic-star">${icon('bookmark-filled', 12)}</span>` : ''}
+        </a>
+      `;
+    }).join('');
+
+    return `
+      <div class="sidebar-module">
+        <button type="button" class="module-toggle">
+          <span>${escapeHtml(mod.title)}</span>
+          <span class="chev">${icon('chevron-down', 13)}</span>
+        </button>
+        <div class="module-items">${items}</div>
+      </div>
+    `;
+  }).join('');
+
+  // Render Body (standard prose OR interactive Interview Q&A suite)
+  let bodyContentHtml = '';
+  if (topic.isInterview && topic.interviewCategories) {
+    const catPills = topic.interviewCategories.map(c =>
+      `<button type="button" class="filter-chip" data-qcat="${c.id}">${escapeHtml(c.title)} (${c.questions.length})</button>`
+    ).join('');
+
+    const catsHtml = topic.interviewCategories.map(c => `
+      <section class="qa-category-block" data-qcat-block="${c.id}">
+        <h2 class="qa-category-title" id="${c.id}">
+          <span>${escapeHtml(c.title)}</span>
+          <span class="badge">${c.questions.length}</span>
+        </h2>
+        <div class="qa-list">
+          ${c.questions.map(q => `
+            <div class="qa-item" id="${q.id}" data-qsearch="${escapeHtml((q.question + ' ' + q.searchText).toLowerCase())}">
+              <button type="button" class="qa-trigger" aria-expanded="false">
+                <span class="qa-qnum">Q${q.num}</span>
+                <span class="qa-qtext">${q.questionHtml}</span>
+                <span class="qa-chev">${icon('chevron-down', 16)}</span>
+              </button>
+              <div class="qa-answer prose">${q.answerHtml}</div>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+    `).join('');
+
+    bodyContentHtml = `
+      ${topic.interviewIntroHtml ? `<div class="prose" style="margin-bottom:20px">${topic.interviewIntroHtml}</div>` : ''}
+      <div class="qa-controls">
+        <div class="qa-search-row">
+          <div class="qa-search-input-wrap">
+            ${icon('search', 15)}
+            <input type="search" id="qa-filter-input" class="qa-search-input" placeholder="Filter ${topic.questionCount} interview questions…">
+          </div>
+          <button type="button" id="qa-expand-all" class="action-btn">Expand All</button>
+          <button type="button" id="qa-collapse-all" class="action-btn">Collapse All</button>
+        </div>
+        <div class="qa-cat-pills">
+          <button type="button" class="filter-chip active" data-qcat="all">All (${topic.questionCount})</button>
+          ${catPills}
+        </div>
+      </div>
+      <div id="qa-container">${catsHtml}</div>
+    `;
+  } else {
+    bodyContentHtml = `<div class="prose">${topic.html}</div>`;
+  }
+
+  const tocItemsHtml = topic.subheadings?.length
+    ? topic.subheadings.map((s, i) =>
+        `<a href="javascript:void(0)" class="toc-link ${i === 0 ? 'active' : ''}" data-target="${s.id}">${escapeHtml(s.title)}</a>`
+      ).join('')
+    : '';
+
+  const pagerHtml = `
+    <nav class="topic-pager" aria-label="Topic navigation">
+      ${prevTopic ? `
+        <a href="#/guide/${guide.id}/${prevTopic.slug}" class="pager-card prev">
+          <span class="pager-dir">${icon('arrow-left', 13)} Previous</span>
+          <span class="pager-title">${escapeHtml(prevTopic.label)}. ${escapeHtml(prevTopic.title)}</span>
+        </a>
+      ` : '<div></div>'}
+      ${nextTopic ? `
+        <a href="#/guide/${guide.id}/${nextTopic.slug}" class="pager-card next">
+          <span class="pager-dir">Next ${icon('arrow-right', 13)}</span>
+          <span class="pager-title">${escapeHtml(nextTopic.label)}. ${escapeHtml(nextTopic.title)}</span>
+        </a>
+      ` : `
+        <a href="#/" class="pager-card next">
+          <span class="pager-dir">Finished Guide ${icon('check-circle', 13)}</span>
+          <span class="pager-title">Explore Next Topic on Hub</span>
+        </a>
+      `}
+    </nav>
+  `;
+
+  app.innerHTML = `
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <div class="workspace">
+      <aside class="sidebar" id="sidebar" aria-label="Guide topics">
+        <div class="sidebar-head">
+          <a href="#/" class="sidebar-back">${icon('chevron-left', 14)} All Guides</a>
+          <select id="guide-switcher" class="guide-switcher" aria-label="Switch guide">${switcherOptions}</select>
+          <div class="sidebar-search-wrap">
+            ${icon('search', 14)}
+            <input type="search" id="sidebar-search" class="sidebar-search" placeholder="Filter topics…">
+          </div>
+          <div class="sidebar-progress-bar">
+            <div class="progress-track"><div class="progress-fill" id="sb-progress-fill" style="width:${donePct}%"></div></div>
+            <span id="sb-progress-text">${donePct}% done</span>
+          </div>
+        </div>
+        <div class="sidebar-scroll" id="sidebar-scroll">${modulesHtml}</div>
+      </aside>
+
+      <article class="reader-main view-enter">
+        <div class="reader-article">
+          <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <a href="#/">Home</a>
+            ${icon('chevron-right', 13)}
+            <span>${escapeHtml(guide.track)}</span>
+            ${icon('chevron-right', 13)}
+            <a href="#/guide/${guide.id}/${guide.firstSlug}">${escapeHtml(guide.shortTitle)}</a>
+            ${icon('chevron-right', 13)}
+            <span class="breadcrumb-current">${escapeHtml(topic.label)}. ${escapeHtml(topic.title)}</span>
+          </nav>
+
+          <header class="topic-header">
+            <div class="topic-eyebrow">
+              <span class="topic-pill">Topic ${escapeHtml(topic.label)} of ${guide.topicCount}</span>
+              <span class="topic-meta-item">${icon('clock', 13)} ${topic.readMinutes} min read</span>
+              ${topic.codeCount ? `<span class="topic-meta-item">${icon('code', 13)} ${topic.codeCount} code blocks</span>` : ''}
+              ${topic.mermaidCount ? `<span class="topic-meta-item">${icon('share-2', 13)} ${topic.mermaidCount} diagrams</span>` : ''}
+              ${topic.questionCount ? `<span class="topic-meta-item">${icon('help-circle', 13)} ${topic.questionCount} questions</span>` : ''}
+            </div>
+            <h1>${topic.titleHtml || escapeHtml(topic.title)}</h1>
+            <div class="topic-actions">
+              <button type="button" id="toggle-complete-btn" class="action-btn ${topicDone ? 'is-done' : ''}">
+                ${icon(topicDone ? 'check-circle' : 'check', 15)}
+                <span>${topicDone ? 'Completed' : 'Mark Complete'}</span>
+              </button>
+              <button type="button" id="toggle-bookmark-btn" class="action-btn ${topicStar ? 'is-bookmarked' : ''}">
+                ${icon(topicStar ? 'bookmark-filled' : 'bookmark', 15)}
+                <span>${topicStar ? 'Bookmarked' : 'Bookmark'}</span>
+              </button>
+              <a href="${guide.githubUrl}" target="_blank" rel="noopener noreferrer" class="action-btn">
+                ${icon('external-link', 14)} <span>Source</span>
+              </a>
+            </div>
+          </header>
+
+          ${bodyContentHtml}
+          ${pagerHtml}
+        </div>
+      </article>
+
+      <aside class="toc-panel" aria-label="On this page">
+        ${tocItemsHtml ? `<div class="toc-title">On this page</div><nav class="toc-list">${tocItemsHtml}</nav>` : ''}
+      </aside>
+    </div>
+  `;
+
+  // Wire Sidebar Controls
+  document.getElementById('guide-switcher')?.addEventListener('change', (e) => {
+    const targetGuide = state.manifest.guides.find(g => g.id === e.target.value);
+    if (targetGuide) location.hash = `#/guide/${targetGuide.id}/${targetGuide.firstSlug}`;
+  });
+
+  document.querySelectorAll('.module-toggle').forEach(btn => {
+    btn.addEventListener('click', () => btn.closest('.sidebar-module').classList.toggle('collapsed'));
+  });
+
+  const sbSearch = document.getElementById('sidebar-search');
+  sbSearch?.addEventListener('input', () => {
+    const q = sbSearch.value.trim().toLowerCase();
+    document.querySelectorAll('.sidebar-module').forEach(mod => {
+      let visibleCount = 0;
+      mod.querySelectorAll('.topic-link').forEach(a => {
+        const match = !q || a.dataset.search.includes(q);
+        a.classList.toggle('hidden', !match);
+        if (match) visibleCount++;
+      });
+      mod.classList.toggle('hidden', visibleCount === 0);
+      if (q && visibleCount > 0) mod.classList.remove('collapsed');
+    });
+  });
+
+  // Scroll active sidebar item into view
+  const activeSideItem = document.querySelector('#sidebar-scroll .topic-link.active');
+  activeSideItem?.scrollIntoView({ block: 'center', behavior: 'instant' });
+
+  // Mobile sidebar backdrop close
+  document.getElementById('sidebar-backdrop')?.addEventListener('click', closeMobileSidebar);
+
+  // Wire Complete & Bookmark Buttons
+  document.getElementById('toggle-complete-btn')?.addEventListener('click', (e) => {
+    const key = topicKey(guide.id, topic.slug);
+    const nowDone = !state.progress.completed.has(key);
+    if (nowDone) state.progress.completed.add(key);
+    else state.progress.completed.delete(key);
+    saveProgress();
+
+    const btn = e.currentTarget;
+    btn.classList.toggle('is-done', nowDone);
+    btn.innerHTML = `${icon(nowDone ? 'check-circle' : 'check', 15)} <span>${nowDone ? 'Completed' : 'Mark Complete'}</span>`;
+
+    const sbLink = document.querySelector(`.topic-link[data-slug="${topic.slug}"]`);
+    if (sbLink) {
+      sbLink.classList.toggle('done', nowDone);
+      const numEl = sbLink.querySelector('.topic-num');
+      if (numEl) numEl.innerHTML = nowDone ? icon('check', 11) : escapeHtml(topic.label);
+    }
+
+    const dc = getGuideCompletedCount(guide.id);
+    const dp = Math.round((dc / guide.topicCount) * 100);
+    document.getElementById('sb-progress-fill').style.width = `${dp}%`;
+    document.getElementById('sb-progress-text').textContent = `${dp}% done`;
+    showToast(nowDone ? 'Topic marked complete!' : 'Marked as unread');
+  });
+
+  document.getElementById('toggle-bookmark-btn')?.addEventListener('click', (e) => {
+    const exists = isBookmarked(guide.id, topic.slug);
+    if (exists) {
+      state.progress.bookmarks = state.progress.bookmarks.filter(b => !(b.guideId === guide.id && b.slug === topic.slug));
+    } else {
+      state.progress.bookmarks.unshift({
+        guideId: guide.id,
+        guideTitle: guide.shortTitle,
+        accent: guide.accent,
+        slug: topic.slug,
+        label: topic.label,
+        title: topic.title,
+        addedAt: Date.now(),
+      });
+    }
+    saveProgress();
+    const btn = e.currentTarget;
+    btn.classList.toggle('is-bookmarked', !exists);
+    btn.innerHTML = `${icon(!exists ? 'bookmark-filled' : 'bookmark', 15)} <span>${!exists ? 'Bookmarked' : 'Bookmark'}</span>`;
+    showToast(!exists ? 'Added to Bookmarks' : 'Removed from Bookmarks');
+  });
+
+  // Wire local anchor links & TOC links
+  document.querySelectorAll('.toc-link').forEach(link => {
+    link.addEventListener('click', () => {
+      const target = document.getElementById(link.dataset.target);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  document.querySelectorAll('.reader-article a[data-local-anchor]').forEach(a => {
+    a.addEventListener('click', (ev) => {
+      const id = a.getAttribute('data-local-anchor');
+      const target = document.getElementById(id);
+      if (target) {
+        ev.preventDefault();
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  });
+
+  // Wire Interview Q&A Controls
+  if (topic.isInterview) {
+    setupInterviewControls();
+  }
+
+  // Highlight code + render Mermaid diagrams
+  enhanceCodeBlocks(document.querySelector('.reader-article'));
+  setupScrollSpy();
+  closeMobileSidebar();
+
+  if (focusQId) {
+    setTimeout(() => {
+      const el = document.getElementById(focusQId);
+      if (el) {
+        el.classList.add('open', 'highlight-flash');
+        el.querySelector('.qa-trigger')?.setAttribute('aria-expanded', 'true');
+        renderMermaidBlocks(el);
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => el.classList.remove('highlight-flash'), 1800);
+      }
+    }, 80);
+  } else {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+}
+
+function setupInterviewControls() {
+  document.querySelectorAll('.qa-trigger').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const item = btn.closest('.qa-item');
+      const willOpen = !item.classList.contains('open');
+      item.classList.toggle('open', willOpen);
+      btn.setAttribute('aria-expanded', String(willOpen));
+      if (willOpen) renderMermaidBlocks(item);
+    });
+  });
+
+  document.getElementById('qa-expand-all')?.addEventListener('click', () => {
+    document.querySelectorAll('.qa-item:not(.hidden)').forEach(item => {
+      item.classList.add('open');
+      item.querySelector('.qa-trigger')?.setAttribute('aria-expanded', 'true');
+    });
+    renderMermaidBlocks(document.getElementById('qa-container'));
+  });
+
+  document.getElementById('qa-collapse-all')?.addEventListener('click', () => {
+    document.querySelectorAll('.qa-item').forEach(item => {
+      item.classList.remove('open');
+      item.querySelector('.qa-trigger')?.setAttribute('aria-expanded', 'false');
+    });
+  });
+
+  let activeCat = 'all';
+  const filterInput = document.getElementById('qa-filter-input');
+
+  function applyQaFilter() {
+    const q = (filterInput?.value || '').trim().toLowerCase();
+    document.querySelectorAll('.qa-category-block').forEach(block => {
+      const catMatch = activeCat === 'all' || block.dataset.qcatBlock === activeCat;
+      let visibleInCat = 0;
+      block.querySelectorAll('.qa-item').forEach(item => {
+        const textMatch = !q || item.dataset.qsearch.includes(q);
+        const show = catMatch && textMatch;
+        item.classList.toggle('hidden', !show);
+        if (show) visibleInCat++;
+      });
+      block.classList.toggle('hidden', visibleInCat === 0);
+    });
+  }
+
+  document.querySelectorAll('[data-qcat]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      activeCat = chip.dataset.qcat;
+      document.querySelectorAll('[data-qcat]').forEach(c => c.classList.toggle('active', c === chip));
+      applyQaFilter();
+    });
+  });
+
+  filterInput?.addEventListener('input', applyQaFilter);
+}
+
+// ============================================================================
+// View: INTERVIEW Q&A HUB
+// ============================================================================
+function renderInterviewHub() {
+  setGuideAccent('#7C3AED');
+  setActiveTopNav('interview');
+  document.title = 'Interview Q&A Hub — 541 Questions | Core Java Hub';
+
+  const interviewGuides = state.manifest.guides.filter(g => g.questionCount > 0);
+  const totalQ = interviewGuides.reduce((s, g) => s + g.questionCount, 0);
+
+  const cards = interviewGuides.map(g => {
+    const iqTopic = g.modules.flatMap(m => m.topics).find(t => t.isInterview);
+    const slug = iqTopic ? iqTopic.slug : g.firstSlug;
+    return `
+      <a href="#/guide/${g.id}/${slug}" class="hub-card" style="--guide-accent:${g.accent};--guide-soft:${g.accent}1A;--guide-border:${g.accent}45">
+        <div class="guide-card-top" style="margin-bottom:4px">
+          <div class="guide-icon-box">${icon(g.icon, 20)}</div>
+          <span class="badge badge-accent">${g.questionCount} Q&amp;As</span>
+        </div>
+        <h3 style="margin:0;font-family:var(--font-display);font-size:17px">${escapeHtml(g.shortTitle)} Interview Prep</h3>
+        <p style="margin:0;font-size:13.5px;color:var(--text-secondary);flex:1">Grouped accordions with search, code examples, and quick revision notes.</p>
+        <span style="display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--guide-accent)">Open Q&amp;As ${icon('arrow-right', 14)}</span>
+      </a>
+    `;
+  }).join('');
+
+  document.getElementById('app').innerHTML = `
+    <div class="subpage-container view-enter">
+      <div class="subpage-head">
+        <div class="hero-badge">${icon('help-circle', 14)} ${totalQ} Curated Questions</div>
+        <h1>Interview Preparation Hub</h1>
+        <p>Practice every frequently asked Core Java interview question across all 7 guides—with structured accordions, instant filtering, and runnable examples.</p>
+      </div>
+      <div class="hub-grid">${cards}</div>
+    </div>
+  `;
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+// ============================================================================
+// View: BOOKMARKS
+// ============================================================================
+function renderBookmarks() {
+  setGuideAccent('#D97706');
+  setActiveTopNav('bookmarks');
+  document.title = 'Bookmarks | Core Java Hub';
+
+  const bms = state.progress.bookmarks;
+  const content = bms.length
+    ? `<div class="hub-grid">${bms.map(b => `
+        <div class="hub-card" style="--guide-accent:${b.accent};--guide-border:${b.accent}45">
+          <div class="guide-card-top" style="margin-bottom:0">
+            <span class="badge" style="color:${b.accent};background:${b.accent}1A;border-color:${b.accent}35">${escapeHtml(b.guideTitle)} · #${escapeHtml(b.label)}</span>
+            <button type="button" class="icon-btn" style="width:30px;height:30px" data-remove-bm="${b.guideId}::${b.slug}" title="Remove bookmark">${icon('x', 15)}</button>
+          </div>
+          <a href="#/guide/${b.guideId}/${b.slug}" style="font-family:var(--font-display);font-weight:700;font-size:16.5px;color:var(--text)">${escapeHtml(b.title)}</a>
+          <a href="#/guide/${b.guideId}/${b.slug}" style="display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:${b.accent}">Open topic ${icon('arrow-right', 14)}</a>
+        </div>
+      `).join('')}</div>`
+    : `<div class="empty-state">
+        ${icon('bookmark', 34)}
+        <h3>No bookmarks yet</h3>
+        <p>Click <strong>Bookmark</strong> on any topic while reading to save it here for quick revision before interviews.</p>
+        <a href="#/" class="btn-primary" style="margin-top:14px">Browse All Guides</a>
+      </div>`;
+
+  document.getElementById('app').innerHTML = `
+    <div class="subpage-container view-enter">
+      <div class="subpage-head">
+        <h1>Saved Bookmarks</h1>
+        <p>Your pinned Java &amp; MySQL topics stored locally in this browser.</p>
+      </div>
+      ${content}
+    </div>
+  `;
+
+  document.querySelectorAll('[data-remove-bm]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [gid, sl] = btn.dataset.removeBm.split('::');
+      state.progress.bookmarks = state.progress.bookmarks.filter(b => !(b.guideId === gid && b.slug === sl));
+      saveProgress();
+      renderBookmarks();
+      showToast('Bookmark removed');
+    });
+  });
+
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+// ============================================================================
+// Global Search Command Palette (Ctrl+K)
+// ============================================================================
+async function openSearchModal() {
+  const modal = document.getElementById('search-modal');
+  const input = document.getElementById('global-search-input');
+  modal.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  input.focus();
+  await fetchSearchIndex();
+  runGlobalSearch();
+}
+
+function closeSearchModal() {
+  document.getElementById('search-modal').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+
+function runGlobalSearch() {
+  const input = document.getElementById('global-search-input');
+  const container = document.getElementById('search-results');
+  const countEl = document.getElementById('search-count');
+  if (!state.searchIndex) return;
+
+  const rawQ = (input.value || '').trim().toLowerCase();
+  const terms = rawQ.split(/\s+/).filter(Boolean);
+
+  let results = state.searchIndex.filter(item => {
+    if (state.searchFilter === 'topic' && item.k === 'question') return false;
+    if (state.searchFilter === 'question' && item.k !== 'question') return false;
+    if (!terms.length) return item.k === 'topic';
+    const hay = `${item.t} ${item.gt} ${item.p || ''} ${item.sub || ''}`.toLowerCase();
+    return terms.every(tm => hay.includes(tm));
+  });
+
+  // Rank exact title matches higher
+  if (terms.length) {
+    results.sort((a, b) => {
+      const at = a.t.toLowerCase();
+      const bt = b.t.toLowerCase();
+      const aScore = (at.includes(rawQ) ? 10 : 0) + (at.startsWith(rawQ) ? 5 : 0) + (a.k === 'topic' ? 2 : 0);
+      const bScore = (bt.includes(rawQ) ? 10 : 0) + (bt.startsWith(rawQ) ? 5 : 0) + (b.k === 'topic' ? 2 : 0);
+      return bScore - aScore;
+    });
+  }
+
+  countEl.textContent = `${results.length} result${results.length === 1 ? '' : 's'}`;
+  const shown = results.slice(0, 40);
+  state.searchMatches = shown;
+  state.searchSelectedIdx = 0;
+
+  if (!shown.length) {
+    container.innerHTML = `<div style="padding:36px 20px;text-align:center;color:var(--text-muted);font-size:14px">No matches found for "<strong>${escapeHtml(input.value)}</strong>"</div>`;
+    return;
+  }
+
+  container.innerHTML = shown.map((r, i) => `
+    <button type="button" class="search-result-item ${i === 0 ? 'selected' : ''}" data-sr-idx="${i}">
+      <span class="sr-badge" style="background:${r.ac}">${escapeHtml(r.l)}</span>
+      <span class="sr-body">
+        <div class="sr-meta">
+          <span>${escapeHtml(r.gt)}</span>
+          <span>·</span>
+          <span>${r.k === 'question' ? 'Interview Q&amp;A' : r.k === 'interview' ? 'Interview Set' : 'Topic'}</span>
+        </div>
+        <div class="sr-title">${escapeHtml(r.t)}</div>
+        ${r.p ? `<div class="sr-snippet">${escapeHtml(r.p)}</div>` : ''}
+      </span>
+    </button>
+  `).join('');
+
+  container.querySelectorAll('.search-result-item').forEach(btn => {
+    btn.addEventListener('click', () => openSearchResult(parseInt(btn.dataset.srIdx, 10)));
+  });
+}
+
+function openSearchResult(idx) {
+  const item = state.searchMatches[idx];
+  if (!item) return;
+  closeSearchModal();
+  const qSuffix = item.qid ? `?q=${encodeURIComponent(item.qid)}` : '';
+  location.hash = `#/guide/${item.g}/${item.s}${qSuffix}`;
+}
+
+// ============================================================================
+// Mobile Sidebar Helpers
+// ============================================================================
+function toggleMobileSidebar() {
+  const sb = document.getElementById('sidebar');
+  const bd = document.getElementById('sidebar-backdrop');
+  if (!sb) return;
+  const open = sb.classList.toggle('open');
+  bd?.classList.toggle('open', open);
+  document.getElementById('mobile-menu-btn')?.setAttribute('aria-expanded', String(open));
+}
+
+function closeMobileSidebar() {
+  document.getElementById('sidebar')?.classList.remove('open');
+  document.getElementById('sidebar-backdrop')?.classList.remove('open');
+  document.getElementById('mobile-menu-btn')?.setAttribute('aria-expanded', 'false');
+}
+
+// ============================================================================
+// Hash Router
+// ============================================================================
+function handleRoute() {
+  const rawHash = location.hash || '#/';
+  const [pathPart, queryPart] = rawHash.slice(1).split('?');
+  const params = new URLSearchParams(queryPart || '');
+  const segs = pathPart.split('/').filter(Boolean);
+
+  // Show mobile menu button only inside guide view
+  const mmb = document.getElementById('mobile-menu-btn');
+  if (mmb) mmb.style.visibility = segs[0] === 'guide' ? 'visible' : 'hidden';
+
+  if (segs[0] === 'guide' && segs[1]) {
+    renderGuideTopic(segs[1], segs[2] || '', params.get('q'));
+  } else if (segs[0] === 'interview-hub') {
+    renderInterviewHub();
+  } else if (segs[0] === 'bookmarks') {
+    renderBookmarks();
+  } else {
+    renderHome();
+  }
+}
+
+// ============================================================================
+// App Initialization
+// ============================================================================
+async function init() {
+  // Mount static header icons
+  document.getElementById('brand-mark').innerHTML = icon('coffee', 19);
+  document.getElementById('search-trigger-icon').innerHTML = icon('search', 15);
+  document.getElementById('search-modal-icon').innerHTML = icon('search', 18);
+  document.getElementById('mobile-menu-btn').innerHTML = icon('menu', 20);
+  document.getElementById('diagram-close-btn').innerHTML = icon('x', 19);
+  document.getElementById('scroll-top-btn').innerHTML = icon('arrow-up', 18);
+
+  const themeBtn = document.getElementById('theme-toggle');
+  const syncThemeIcon = () => {
+    const dark = getCurrentTheme() === 'dark';
+    themeBtn.innerHTML = icon(dark ? 'sun' : 'moon', 18);
+  };
+  syncThemeIcon();
+
+  themeBtn.addEventListener('click', () => {
+    const next = getCurrentTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('cjh_theme', next); } catch {}
+    syncThemeIcon();
+    renderMermaidBlocks(document, true);
+  });
+
+  // Font size switcher
+  const curFont = document.documentElement.getAttribute('data-fontsize') || 'md';
+  document.querySelectorAll('.font-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.font === curFont);
+    btn.addEventListener('click', () => {
+      const f = btn.dataset.font;
+      document.documentElement.setAttribute('data-fontsize', f);
+      try { localStorage.setItem('cjh_fontsize', f); } catch {}
+      document.querySelectorAll('.font-btn').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  // Mobile menu button
+  document.getElementById('mobile-menu-btn').addEventListener('click', toggleMobileSidebar);
+
+  // Global search triggers
+  document.getElementById('global-search-trigger').addEventListener('click', openSearchModal);
+  document.getElementById('search-modal').addEventListener('click', (e) => {
+    if (e.target.id === 'search-modal') closeSearchModal();
+  });
+  document.getElementById('global-search-input').addEventListener('input', runGlobalSearch);
+  document.querySelectorAll('[data-sfilter]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      state.searchFilter = chip.dataset.sfilter;
+      document.querySelectorAll('[data-sfilter]').forEach(c => c.classList.toggle('active', c === chip));
+      runGlobalSearch();
+    });
+  });
+
+  // Diagram zoom modal controls
+  document.getElementById('diagram-close-btn').addEventListener('click', closeDiagramModal);
+  document.getElementById('diagram-modal').addEventListener('click', (e) => {
+    if (e.target.id === 'diagram-modal') closeDiagramModal();
+  });
+  document.getElementById('diagram-zoom-in').addEventListener('click', () => {
+    state.diagramZoom = Math.min(2.6, +(state.diagramZoom + 0.25).toFixed(2));
+    applyDiagramZoom();
+  });
+  document.getElementById('diagram-zoom-out').addEventListener('click', () => {
+    state.diagramZoom = Math.max(0.5, +(state.diagramZoom - 0.25).toFixed(2));
+    applyDiagramZoom();
+  });
+  document.getElementById('diagram-zoom-reset').addEventListener('click', () => {
+    state.diagramZoom = 1;
+    applyDiagramZoom();
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openSearchModal();
+      return;
+    }
+    if (e.key === 'Escape') {
+      closeSearchModal();
+      closeDiagramModal();
+      closeMobileSidebar();
+      return;
+    }
+    const searchOpen = !document.getElementById('search-modal').classList.contains('hidden');
+    if (searchOpen && state.searchMatches.length) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        state.searchSelectedIdx = Math.min(state.searchMatches.length - 1, state.searchSelectedIdx + 1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        state.searchSelectedIdx = Math.max(0, state.searchSelectedIdx - 1);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        openSearchResult(state.searchSelectedIdx);
+        return;
+      } else return;
+      document.querySelectorAll('.search-result-item').forEach((el, i) => {
+        const sel = i === state.searchSelectedIdx;
+        el.classList.toggle('selected', sel);
+        if (sel) el.scrollIntoView({ block: 'nearest' });
+      });
+    }
+  });
+
+  // Reading progress & scroll-to-top
+  const progressBar = document.getElementById('reading-progress');
+  const scrollTopBtn = document.getElementById('scroll-top-btn');
+  scrollTopBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  window.addEventListener('scroll', () => {
+    const doc = document.documentElement;
+    const max = doc.scrollHeight - doc.clientHeight;
+    const pct = max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0;
+    progressBar.style.width = `${pct}%`;
+    scrollTopBtn.classList.toggle('visible', window.scrollY > 420);
+  }, { passive: true });
+
+  // Load manifest and start router
+  try {
+    await fetchManifest();
+    updateBookmarkBadge();
+    handleRoute();
+    window.addEventListener('hashchange', handleRoute);
+  } catch (err) {
+    document.getElementById('app').innerHTML = `
+      <div class="subpage-container">
+        <div class="empty-state">
+          <h3>Could not load study data</h3>
+          <p>Please open this website via a local HTTP server (for example: <code>python -m http.server</code>) so browser fetch requests can load <code>data/manifest.json</code>.</p>
+          <p style="font-size:12px;margin-top:8px">${escapeHtml(err.message)}</p>
+        </div>
+      </div>
+    `;
+  }
+}
+
+init();

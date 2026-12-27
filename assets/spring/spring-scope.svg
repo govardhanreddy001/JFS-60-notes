@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="480" viewBox="0 0 1000 480" role="img" aria-labelledby="title desc">
+  <title id="title">Scope of the Spring Core course</title>
+  <desc id="desc">The Spring ecosystem surrounds a highlighted Spring Framework Core Container, while Boot, Data, Security, Cloud, web, and persistence are marked out of scope.</desc>
+  <style>.outer{fill:#f8faf8;stroke:#aab8ad;stroke-width:2}.core{fill:#e9f7df;stroke:#6db33f;stroke-width:4}.item{fill:#fff;stroke:#9fb4a4;stroke-width:2}.out{fill:#f7f7f7;stroke:#c4c4c4;stroke-dasharray:7 5}.h{font:700 24px sans-serif;fill:#183028}.t{font:16px sans-serif;fill:#33413b}.small{font:14px sans-serif;fill:#59645e}</style>
+  <rect width="1000" height="480" rx="18" fill="#fff"/>
+  <rect class="outer" x="25" y="25" width="950" height="430" rx="20"/>
+  <text class="h" x="500" y="62" text-anchor="middle">Spring ecosystem</text>
+  <rect class="core" x="245" y="95" width="510" height="250" rx="18"/>
+  <text class="h" x="500" y="135" text-anchor="middle">Included: Framework Core Container</text>
+  <g transform="translate(280 165)"><rect class="item" width="135" height="62" rx="9"/><text class="t" x="67" y="38" text-anchor="middle">spring-core</text></g>
+  <g transform="translate(432 165)"><rect class="item" width="135" height="62" rx="9"/><text class="t" x="67" y="38" text-anchor="middle">spring-beans</text></g>
+  <g transform="translate(584 165)"><rect class="item" width="135" height="62" rx="9"/><text class="t" x="67" y="38" text-anchor="middle">spring-context</text></g>
+  <g transform="translate(355 247)"><rect class="item" width="140" height="62" rx="9"/><text class="t" x="70" y="38" text-anchor="middle">spring-expression</text></g>
+  <g transform="translate(515 247)"><rect class="item" width="130" height="62" rx="9"/><text class="t" x="65" y="38" text-anchor="middle">spring-jcl</text></g>
+  <g transform="translate(45 110)"><rect class="out" width="160" height="70" rx="10"/><text class="t" x="80" y="31" text-anchor="middle">Spring Boot</text><text class="small" x="80" y="52" text-anchor="middle">Out of scope</text></g>
+  <g transform="translate(45 210)"><rect class="out" width="160" height="70" rx="10"/><text class="t" x="80" y="31" text-anchor="middle">MVC / WebFlux</text><text class="small" x="80" y="52" text-anchor="middle">Out of scope</text></g>
+  <g transform="translate(45 310)"><rect class="out" width="160" height="70" rx="10"/><text class="t" x="80" y="31" text-anchor="middle">Data / JDBC</text><text class="small" x="80" y="52" text-anchor="middle">Out of scope</text></g>
+  <g transform="translate(795 110)"><rect class="out" width="160" height="70" rx="10"/><text class="t" x="80" y="31" text-anchor="middle">Security</text><text class="small" x="80" y="52" text-anchor="middle">Out of scope</text></g>
+  <g transform="translate(795 210)"><rect class="out" width="160" height="70" rx="10"/><text class="t" x="80" y="31" text-anchor="middle">AOP / TX</text><text class="small" x="80" y="52" text-anchor="middle">Out of scope</text></g>
+  <g transform="translate(795 310)"><rect class="out" width="160" height="70" rx="10"/><text class="t" x="80" y="31" text-anchor="middle">Cloud</text><text class="small" x="80" y="52" text-anchor="middle">Out of scope</text></g>
+  <text class="small" x="500" y="420" text-anchor="middle">Goal: understand object assembly, configuration, scope, lifecycle, and core context services</text>
+</svg>

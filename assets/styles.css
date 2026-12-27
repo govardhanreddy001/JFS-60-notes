@@ -2020,12 +2020,12 @@ img, svg { display: block; }
   border: 1px solid var(--guide-border);
   letter-spacing: 0.04em;
 }
-@media (max-width: 1360px) {
-  .topbar-nav .nav-link { padding: 5px 6.5px; font-size: 11.8px; }
-  .search-trigger { min-width: 120px; }
+@media (max-width: 1420px) {
+  .topbar-nav .nav-link { padding: 5px 6px; font-size: 11.6px; }
+  .search-trigger { min-width: 112px; }
   .search-trigger .kbd { display: none; }
 }
-@media (max-width: 1140px) {
+@media (max-width: 1200px) {
   .desktop-only { display: none !important; }
   .mobile-only { display: grid !important; }
   .search-trigger { min-width: 0; width: 38px; padding: 0; justify-content: center; }

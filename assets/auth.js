@@ -2,7 +2,7 @@
 // Left: clean studio 3D artwork showcase | Right: focused Sign In / Create Account form.
 // Uses salted Web Crypto SHA-256 hashing + localStorage registry (swap here for Supabase/Firebase/Clerk later).
 
-import { icon, brandLogo } from './icons.js?v=20261224a';
+import { icon, brandLogo } from './icons.js?v=20261227a';
 
 const USERS_KEY = 'cjh_auth_users_v1';
 const SESSION_KEY = 'cjh_auth_session_v1';
@@ -135,10 +135,10 @@ export function showAuthGate(onSuccess) {
             <cite>— John Johnson</cite>
           </blockquote>
           <div class="auth-visual-stats">
-            <span><strong>7</strong> Tracks</span>
-            <span><strong>731</strong> Topics</span>
+            <span><strong>8</strong> Tracks</span>
+            <span><strong>793</strong> Topics</span>
             <span><strong>282</strong> Code Apps</span>
-            <span><strong>889</strong> Q&amp;As</span>
+            <span><strong>949</strong> Q&amp;As</span>
           </div>
         </div>
       </aside>
@@ -274,7 +274,7 @@ export function showAuthGate(onSuccess) {
     pwInput.placeholder = isUp ? 'Create a password (min 6 chars)' : 'Enter your password';
     document.getElementById('auth-title').textContent = isUp ? 'Create your account' : 'Welcome back';
     document.getElementById('auth-subtitle').textContent = isUp
-      ? 'Sign up to unlock all 7 tracks, class notes & examples.'
+      ? 'Sign up to unlock all 8 tracks, class notes & examples.'
       : 'Sign in to access your study tracks, class notes & code apps.';
     document.getElementById('auth-submit-text').textContent = isUp ? 'Create Account' : 'Sign In';
     document.getElementById('auth-switch-prompt').textContent = isUp ? 'Already have an account?' : 'New to JFS 60 Notes?';

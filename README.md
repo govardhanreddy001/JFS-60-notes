@@ -1,8 +1,8 @@
 # Java & AI Reference Hub
 
-A fast, clean, offline-ready multi-track study website covering **7 complete learning tracks**—with every track separated into its own dedicated hub and every topic on its own route.
+A fast, clean, offline-ready multi-track study website covering **8 complete learning tracks**—with every track separated into its own dedicated hub and every topic on its own route.
 
-## 7 Separate Tracks · 24 Guides · 731 Topics · 1,981 Code Examples · 889 Interview Q&As
+## 8 Separate Tracks · 27 Guides · 793 Topics · 2,265 Code Examples · 949 Interview Q&As
 
 1. **Core Java (`Java 21`)** — 7 guides · 292 topics · 541 interview Q&As
    - Variables & Data Types · Operators · Expressions, Statements & Blocks · Control Flow · Threads · Collections · JDBC
@@ -12,6 +12,8 @@ A fast, clean, offline-ready multi-track study website covering **7 complete lea
    - Hibernate ORM 6.6 Complete Guide
 4. **Advanced Java (`Jakarta EE 10`)** — 3 guides · 108 topics · 180 interview Q&As · 29 diagrams
    - Jakarta EE 10 · Servlet 6.0 · JSP 3.1
+5. **Spring Framework (`Core · MVC · Boot`)** — 3 guides · 62 topics · 11 SVG diagrams · 60 interview Q&As
+   - Spring Core Complete Guide (15 modules, labs, MCQs, Q&As, appendices) · Spring Framework Notes · Spring Interview Handbook
 5. **Generative AI (`Spring AI`)** — 3 guides · 101 topics · 59 interview Q&As
    - Artificial Intelligence Foundations · Generative AI with Java · Generative AI with Spring AI
 6. **Classroom Notes (`Shared in Class`)** — 3 guides · 40 topics · 17 class diagrams
@@ -25,7 +27,7 @@ A fast, clean, offline-ready multi-track study website covering **7 complete lea
 - Offline syntax highlighter (Java, SQL, XML, Shell) with one-click Copy
 - Offline Mermaid v11 renderer with Light/Dark theme sync, Source toggle, and Zoom modal
 - Interactive Interview Q&A accordions with filtering and Expand/Collapse All
-- Global instant search (`Ctrl+K`) across all 1,620 topics, code apps, and interview questions
+- Global instant search (`Ctrl+K`) across all 1,742 topics, code apps, and interview questions
 - Local progress tracking (`Mark Complete`) and `Bookmarks`
 
 ## Run Locally

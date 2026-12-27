@@ -1,6 +1,6 @@
-import { icon, brandLogo } from './icons.js?v=20261224a';
-import { highlightCode, formatLangLabel } from './highlighter.js?v=20261224a';
-import { getCurrentUser, showAuthGate, signOut, renderMemberMenuHTML } from './auth.js?v=20261224a';
+import { icon, brandLogo } from './icons.js?v=20261227a';
+import { highlightCode, formatLangLabel } from './highlighter.js?v=20261227a';
+import { getCurrentUser, showAuthGate, signOut, renderMemberMenuHTML } from './auth.js?v=20261227a';
 
 // ============================================================================
 // State & Persistence
@@ -383,7 +383,7 @@ function renderHome() {
   setActiveTopNav('home');
   state.currentGuideId = null;
   state.currentTopicSlug = null;
-  document.title = 'JFS 60 Notes — 7 Complete Study Tracks';
+  document.title = 'JFS 60 Notes — 8 Complete Study Tracks';
 
   const { totals, tracks, guides } = state.manifest;
 
@@ -461,8 +461,8 @@ function renderHome() {
         <div class="mobile-track-strip mobile-only">${mobileStrip}</div>
 
         <section class="hero">
-          <div class="hero-badge">${icon('sparkles', 14)} 7 Complete Study Tracks · Separated Cleanly</div>
-          <h1>Master Java, SQL, Hibernate, Enterprise &amp; <span class="hero-gradient">Generative AI.</span></h1>
+          <div class="hero-badge">${icon('sparkles', 14)} 8 Complete Study Tracks · Separated Cleanly</div>
+          <h1>Master Java, SQL, Hibernate, Spring &amp; <span class="hero-gradient">Generative AI.</span></h1>
           <p>Choose any track below to open only its notes, diagrams, interview Q&amp;As, or classroom code separately.</p>
           <div class="hero-actions">
             <a href="#/track/core-java" class="btn-primary">Core Java ${icon('arrow-right', 16)}</a>
@@ -495,7 +495,7 @@ function renderHome() {
 
         <footer class="home-footer">
           <span>Credits to <strong>Aravind Sir</strong> · <a href="https://github.com/arvind-codegnan" target="_blank" rel="noopener noreferrer">GitHub (@arvind-codegnan)</a></span>
-          <span>Tip: Press <kbd class="kbd">Ctrl K</kbd> anywhere for instant search across all 7 tracks</span>
+          <span>Tip: Press <kbd class="kbd">Ctrl K</kbd> anywhere for instant search across all 8 tracks</span>
         </footer>
       </div>
     </div>
@@ -1048,7 +1048,7 @@ function renderInterviewHub() {
   document.getElementById('app').innerHTML = `
     <div class="subpage-container view-enter">
       <div class="subpage-head">
-        <div class="hero-badge">${icon('help-circle', 14)} ${totals.questions} Curated Questions Across 7 Tracks</div>
+        <div class="hero-badge">${icon('help-circle', 14)} ${totals.questions} Curated Questions Across 8 Tracks</div>
         <h1>Interview Preparation Hub</h1>
         <p>Practice every frequently asked interview question across Core Java, SQL, Hibernate, Advanced Java, and Generative AI.</p>
       </div>
@@ -1082,14 +1082,14 @@ function renderBookmarks() {
         ${icon('bookmark', 34)}
         <h3>No bookmarks yet</h3>
         <p>Click <strong>Bookmark</strong> on any topic while reading to save it here for quick revision before interviews.</p>
-        <a href="#/" class="btn-primary" style="margin-top:14px">Explore All 7 Tracks</a>
+        <a href="#/" class="btn-primary" style="margin-top:14px">Explore All 8 Tracks</a>
       </div>`;
 
   document.getElementById('app').innerHTML = `
     <div class="subpage-container view-enter">
       <div class="subpage-head">
         <h1>Saved Bookmarks</h1>
-        <p>Your pinned topics across all 7 study tracks stored locally in this browser.</p>
+        <p>Your pinned topics across all 8 study tracks stored locally in this browser.</p>
       </div>
       ${content}
     </div>

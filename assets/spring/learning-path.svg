@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="360" viewBox="0 0 1000 360" role="img" aria-labelledby="title desc">
+  <title id="title">Spring Core learning path</title>
+  <desc id="desc">A five-stage path from Java object relationships to container extension points.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#386641"/></marker>
+    <style>.box{fill:#eef8e8;stroke:#6db33f;stroke-width:2}.head{font:700 20px sans-serif;fill:#183028}.body{font:15px sans-serif;fill:#33413b}.line{stroke:#386641;stroke-width:3;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1000" height="360" rx="16" fill="#fbfdf9"/>
+  <line class="line" x1="185" y1="180" x2="225" y2="180"/><line class="line" x1="385" y1="180" x2="425" y2="180"/><line class="line" x1="585" y1="180" x2="625" y2="180"/><line class="line" x1="785" y1="180" x2="825" y2="180"/>
+  <g transform="translate(25 105)"><rect class="box" width="160" height="150" rx="12"/><text class="head" x="80" y="35" text-anchor="middle">1. Java</text><text class="body" x="80" y="67" text-anchor="middle">Objects</text><text class="body" x="80" y="92" text-anchor="middle">Interfaces</text><text class="body" x="80" y="117" text-anchor="middle">Object graphs</text></g>
+  <g transform="translate(225 105)"><rect class="box" width="160" height="150" rx="12"/><text class="head" x="80" y="35" text-anchor="middle">2. IoC &amp; DI</text><text class="body" x="80" y="67" text-anchor="middle">External assembly</text><text class="body" x="80" y="92" text-anchor="middle">Constructors</text><text class="body" x="80" y="117" text-anchor="middle">Visible needs</text></g>
+  <g transform="translate(425 105)"><rect class="box" width="160" height="150" rx="12"/><text class="head" x="80" y="35" text-anchor="middle">3. Metadata</text><text class="body" x="80" y="67" text-anchor="middle">Bean definitions</text><text class="body" x="80" y="92" text-anchor="middle">Scanning</text><text class="body" x="80" y="117" text-anchor="middle">Configuration</text></g>
+  <g transform="translate(625 105)"><rect class="box" width="160" height="150" rx="12"/><text class="head" x="80" y="35" text-anchor="middle">4. Behavior</text><text class="body" x="80" y="67" text-anchor="middle">Scope</text><text class="body" x="80" y="92" text-anchor="middle">Lifecycle</text><text class="body" x="80" y="117" text-anchor="middle">Environment</text></g>
+  <g transform="translate(825 105)"><rect class="box" width="150" height="150" rx="12"/><text class="head" x="75" y="35" text-anchor="middle">5. Services</text><text class="body" x="75" y="67" text-anchor="middle">Events &amp; i18n</text><text class="body" x="75" y="92" text-anchor="middle">SpEL &amp; validation</text><text class="body" x="75" y="117" text-anchor="middle">Extension points</text></g>
+</svg>

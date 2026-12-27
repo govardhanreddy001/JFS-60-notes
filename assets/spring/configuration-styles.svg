@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="420" viewBox="0 0 1000 420" role="img" aria-labelledby="title desc">
+  <title id="title">Spring configuration styles</title><desc id="desc">Java configuration, component scanning, and XML are converted to bean definitions that one Spring container consumes.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#386641"/></marker><style>.source{fill:#fff;stroke:#82988a;stroke-width:2}.defs{fill:#eef6fb;stroke:#5b8da3;stroke-width:3}.ctx{fill:#e9f7df;stroke:#6db33f;stroke-width:4}.h{font:700 21px sans-serif;fill:#183028}.t{font:15px sans-serif;fill:#33413b}.l{stroke:#386641;stroke-width:3;marker-end:url(#a)}</style></defs>
+  <rect width="1000" height="420" rx="16" fill="#fbfdf9"/>
+  <g transform="translate(30 50)"><rect class="source" width="230" height="85" rx="11"/><text class="h" x="115" y="34" text-anchor="middle">Java config</text><text class="t" x="115" y="61" text-anchor="middle">@Configuration + @Bean</text></g>
+  <g transform="translate(30 168)"><rect class="source" width="230" height="85" rx="11"/><text class="h" x="115" y="34" text-anchor="middle">Component scan</text><text class="t" x="115" y="61" text-anchor="middle">@Component stereotypes</text></g>
+  <g transform="translate(30 286)"><rect class="source" width="230" height="85" rx="11"/><text class="h" x="115" y="34" text-anchor="middle">XML</text><text class="t" x="115" y="61" text-anchor="middle">&lt;bean&gt; metadata</text></g>
+  <line class="l" x1="260" y1="92" x2="385" y2="180"/><line class="l" x1="260" y1="210" x2="385" y2="210"/><line class="l" x1="260" y1="328" x2="385" y2="240"/>
+  <g transform="translate(385 145)"><rect class="defs" width="250" height="130" rx="14"/><text class="h" x="125" y="42" text-anchor="middle">Bean definitions</text><text class="t" x="125" y="73" text-anchor="middle">Names, types, dependencies,</text><text class="t" x="125" y="98" text-anchor="middle">scopes, lifecycle metadata</text></g>
+  <line class="l" x1="635" y1="210" x2="755" y2="210"/>
+  <g transform="translate(755 135)"><rect class="ctx" width="215" height="150" rx="16"/><text class="h" x="107" y="48" text-anchor="middle">One container</text><text class="t" x="107" y="82" text-anchor="middle">Creates and manages</text><text class="t" x="107" y="108" text-anchor="middle">the object graph</text></g>
+</svg>
